@@ -3,7 +3,7 @@ scenario_id,procedure_code,dx_codes,min_age,max_age,sex,pos_codes
 flu-shot,G0008,Z23,1,120,any,11|12|19
 pneumonia-shot,G0009,Z23,50,120,any,11|12|19
 wellness-first-visit,G0438,Z0000,65,120,any,11|12|10|02
-wellness-yearly-visit,G0439,Z0000,65,120,any,11|12|10|02
+wellness-yearly-visit,G0439,Z0000,66,120,any,11|12|10|02
 pelvic-breast-exam,G0101,Z124,21,120,F,11|19
 pap-smear-collection,Q0091,Z124,21,120,F,11|19
 prostate-exam,G0102,Z125,50,120,M,11|19
@@ -11,8 +11,8 @@ psa-blood-test,G0103,Z125,50,120,M,11|19
 colon-screening,G0121,Z1211,45,85,any,22|19
 antibiotic-shot,J0696,N390|J189|L03115,1,120,any,11|12|22|23
 antibiotic-shot,J0120,J189|L03115,18,120,any,11|22|23
-urinary-tray,A4310,N390|N3000,18,120,any,11|12|22|23
-b12-shot,J3420,E538|D649,18,120,any,11|12|19
+urinary-tray,A4310,R339,18,120,any,11|12|22|23
+b12-shot,J3420,E538|D519,18,120,any,11|12|19
 steroid-shot,J1100,J449|J0190|J029,40,120,any,11|12|22|23
 eyeglass-frames,V2020,H5213|H5203,6,120,any,11
 eyeglass-frames,V2020,H524,40,120,any,11

@@ -3,6 +3,11 @@
 A small polyglot claims pipeline (Python 3.12, Java 21) used as the subject of the PT1021 labs.
 Everything is fictional data. See `spec/` for the build design (build team only).
 
+## Data at a glance
+
+The data in `data/plan/` and `data/fixtures/` is fictional. To see what each kind of claim is for, read
+`data/plan/scenario_stories.csv`: one plain sentence per scenario.
+
 ## Commands
 
 Needs Python 3.12+, uv, a JDK 21 and a POSIX shell (Linux, macOS, Codespaces, or Git Bash on Windows).

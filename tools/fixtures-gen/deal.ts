@@ -26,6 +26,7 @@ function fits(ctx: Ctx, code: string, have: readonly string[]): boolean {
 }
 
 function unitsFor(ctx: Ctx, code: string): number {
+  if (ctx.t.scenarios.some((r) => r.code === code && (r.id === "zz-office" || r.id === "zz-screening"))) return 1; // R3-5
   const u = Math.min(ctx.rng.pick([1, 1, 1, 1, 2, 2, 3]), maxUnits(code));
   const limit = ctx.t.limits.get(code)?.limit;
   return limit === undefined ? u : Math.max(1, Math.min(u, limit));

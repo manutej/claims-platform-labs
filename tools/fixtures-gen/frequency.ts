@@ -4,7 +4,7 @@
 import type { Ctx } from "./ctx";
 
 const FIXED: Record<string, string> = {
-  G0438: "wellness", G0439: "wellness", G0102: "prostate", G0103: "prostate", G0121: "screening", G0101: "screening", Q0091: "screening",
+  G0438: "wellness", G0439: "wellness", G0102: "prostate", G0103: "prostate", G0008: "flu", G0009: "pneumococcal", V2020: "frames", G0121: "screening", G0101: "screening", Q0091: "screening",
 };
 
 export function groupOf(ctx: Ctx, code: string): string | undefined {
@@ -15,8 +15,12 @@ export function groupOf(ctx: Ctx, code: string): string | undefined {
 // True when the member has not had the code's group yet and no line already chosen for this claim is in the group.
 export function onceOk(ctx: Ctx, memberId: string, code: string, chosen: readonly string[]): boolean {
   const g = groupOf(ctx, code);
-  return g === undefined || (!ctx.seen.has(`${memberId}|${g}`) && !chosen.some((c) => groupOf(ctx, c) === g));
+  return oneAidOk(code, chosen) && (g === undefined || (!ctx.seen.has(`${memberId}|${g}`) && !chosen.some((c) => groupOf(ctx, c) === g)));
 }
+
+// Walking aids: one per claim (a person walks on one aid at a time), but each may be bought again by another claim.
+const AIDS = ["E0100", "E0105", "E0114"];
+export const oneAidOk = (code: string, chosen: readonly string[]): boolean => !AIDS.includes(code) || !chosen.some((c) => AIDS.includes(c));
 
 export function recordLines(ctx: Ctx, memberId: string, codes: readonly string[]): void {
   for (const c of codes) {

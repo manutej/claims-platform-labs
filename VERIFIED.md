@@ -61,3 +61,13 @@ output, and `./lab test` ran neither tests/data nor the generator check).
 Fix (orchestrator): `tests/data/test_committed_fixtures.py` checks the committed files (236 claims, 12 appeals, one
 label per claim); seen red on the same deletion (2 failed), green restored; `./lab test` now also runs tests/data
 (58 passed; test_lab.sh 16/16). Amendments to G-3 and the size cap judged cited and within DATA.md §8.
+
+## Data ship gate (2026-12-09)
+
+Three adversarial reviews by agents that built none of the data (spec/DATA-REVIEW-R1..R3.md). R1 HOLD (9 findings),
+R2 HOLD (crutches, per-member frequency), R3 HOLD narrowly (pneumococcal repeat). Every finding with a checkable
+rule became a test seen red first (tests/data/test_data_review_r1..r3.py), then green with no test edits beyond
+the orchestrator rulings recorded in their own commits. Final: acceptance + tests/data 84/84, bun 75/75,
+`./lab test` green, determinism and xlang 16/16. Frequency re-check: no clean-vs-clean repeat of any preventive
+service; the 5 repeats all involve a planted edge case. R3's reviewer judged no round 4 needed after R3-1.
+Still open: reproduce the CMS fetch byte-for-byte from an empty cache (R1 F-14), not run here.

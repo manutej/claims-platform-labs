@@ -142,7 +142,7 @@ function members(): string {
       coverage_start: born2025on ? dob : i % 7 === 6 ? "2026-01-01" : "2025-01-01",
       coverage_end: i === 15 ? "2026-05-31" : null,
       date_of_death: i === 12 ? "2026-03-15" : null,
-      deductible_met_cents: STANDARD_DEDUCTIBLE_MET.has(i) ? 100000 : [0, 10000, 25000, 50000, 0, 100000][i % 6]!,
+      deductible_met_cents: STANDARD_DEDUCTIBLE_MET.has(i) ? 100000 : [0, 10000, 25000, 50000, 0, i % 3 === 2 ? 50000 : 100000][i % 6]!,
       sex: i % 2 === 0 ? "F" : "M", // data review R1 (F-2): the scenario table's sex column checks against this
     };
   });

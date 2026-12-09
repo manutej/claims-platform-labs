@@ -1,12 +1,12 @@
-{"appeal_id":"APL-2027-0001","claim_id":"CLM-2026-000148","decision_date":"2026-11-10","evidence":{"proof_of_receipt_date":"2026-10-15"},"filed_date":"2026-11-24","line":1,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0002","claim_id":"CLM-2026-000105","decision_date":"2026-11-10","evidence":{"coverage_correction":"2026-08-28"},"filed_date":"2026-11-30","line":1,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0003","claim_id":"CLM-2026-000143","decision_date":"2026-11-10","evidence":{"units_correction":6},"filed_date":"2026-12-05","line":1,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0004","claim_id":"CLM-2026-000112","decision_date":"2026-11-10","evidence":{"pos_correction":"11"},"filed_date":"2026-12-10","line":1,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0005","claim_id":"CLM-2026-000086","decision_date":"2026-11-10","evidence":{"note":"member was covered"},"filed_date":"2026-11-22","line":1,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0006","claim_id":"CLM-2026-000058","decision_date":"2026-11-10","evidence":{"note":"limit should be higher"},"filed_date":"2026-11-26","line":1,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0007","claim_id":"CLM-2026-000068","decision_date":"2026-11-10","evidence":{"note":"modifier was correct"},"filed_date":"2026-12-01","line":2,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0008","claim_id":"CLM-2026-000129","decision_date":"2026-11-10","evidence":{"note":"separate service"},"filed_date":"2026-12-02","line":2,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0009","claim_id":"CLM-2026-000162","decision_date":"2026-11-10","evidence":{"note":"please recheck"},"filed_date":"2026-11-18","line":1,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0010","claim_id":"CLM-2026-000223","decision_date":"2026-12-09","evidence":{"proof_of_receipt_date":"2026-11-03"},"filed_date":"2027-06-07","line":1,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0011","claim_id":"CLM-2026-000152","decision_date":"2026-11-10","evidence":{"units_correction":6},"filed_date":"2027-05-10","line":1,"schema_version":"1.0"}
-{"appeal_id":"APL-2027-0001","claim_id":"CLM-2026-000148","decision_date":"2026-11-10","evidence":{"proof_of_receipt_date":"2026-10-15"},"filed_date":"2026-11-24","line":1,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0001","claim_id":"CLM-2026-000141","decision_date":"2026-11-10","evidence":{"proof_of_receipt_date":"2026-10-15"},"filed_date":"2026-11-24","line":1,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0002","claim_id":"CLM-2026-000107","decision_date":"2026-11-10","evidence":{"coverage_correction":"2026-08-28"},"filed_date":"2026-11-30","line":1,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0003","claim_id":"CLM-2026-000186","decision_date":"2026-11-17","evidence":{"units_correction":6},"filed_date":"2026-12-12","line":1,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0004","claim_id":"CLM-2026-000061","decision_date":"2026-11-10","evidence":{"pos_correction":"11"},"filed_date":"2026-12-10","line":1,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0005","claim_id":"CLM-2026-000077","decision_date":"2026-11-10","evidence":{"note":"member was covered"},"filed_date":"2026-11-22","line":1,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0006","claim_id":"CLM-2026-000049","decision_date":"2026-11-10","evidence":{"note":"limit should be higher"},"filed_date":"2026-11-26","line":1,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0007","claim_id":"CLM-2026-000098","decision_date":"2026-11-10","evidence":{"note":"modifier was correct"},"filed_date":"2026-12-01","line":2,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0008","claim_id":"CLM-2026-000046","decision_date":"2026-11-10","evidence":{"note":"separate service"},"filed_date":"2026-12-02","line":2,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0009","claim_id":"CLM-2026-000165","decision_date":"2026-11-10","evidence":{"note":"please recheck"},"filed_date":"2026-11-18","line":1,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0010","claim_id":"CLM-2026-000217","decision_date":"2026-12-09","evidence":{"proof_of_receipt_date":"2026-11-03"},"filed_date":"2027-06-07","line":1,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0011","claim_id":"CLM-2026-000236","decision_date":"2026-12-09","evidence":{"units_correction":6},"filed_date":"2027-06-08","line":1,"schema_version":"1.0"}
+{"appeal_id":"APL-2027-0001","claim_id":"CLM-2026-000141","decision_date":"2026-11-10","evidence":{"proof_of_receipt_date":"2026-10-15"},"filed_date":"2026-11-24","line":1,"schema_version":"1.0"}
