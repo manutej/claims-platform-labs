@@ -261,7 +261,13 @@ check_one() {
     run_maven_target "$t" >"$log" 2>&1 || { fail_check "$id" "maven target not passing: $t" "$log"; return 1; }
   done
 
-  # 4. size warning (not a failure)
+  # 4. extra commands (lab.json "extra"): each must exit 0
+  for t in $(lj "$id" extra | tr ' ' '\037'); do
+    t=$(printf '%s' "$t" | tr '\037' ' ')
+    sh -c "$t" >"$log" 2>&1 || { fail_check "$id" "extra check not passing: $t" "$log"; return 1; }
+  done
+
+  # 5. size warning (not a failure)
   max=$(lj "$id" max_files)
   if [ -n "$max" ]; then
     n=$(printf '%s\n' "$changed" | grep -v '^$' | grep -vc '^labs/')
