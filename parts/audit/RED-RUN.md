@@ -116,3 +116,40 @@ Budget (`bun tools/budget.ts`): `parts/audit 141 / 300`; function-length cap (40
 
 Law to function: AUD-1 `bypass_saturation`, `units_ceiling` (R-25, R-27 to R-29, R-31); AUD-2 / R-30 `findings_for`;
 R-1 / R-26 `cli.main`, `_plan_column`. ASK: none; no law conflicts with a test.
+
+## Verifier follow-up
+
+Revision: HEAD moved during this follow-up (ccd677e at the end). The product `claims_audit` now exists at HEAD
+(ac51ee7, green), so the missing-script red recorded above no longer applies. Against the real product the suite is green.
+The red evidence for the new cases is the plant runs below. No plant touches the repository: each is a copy of the
+product source in the session scratchpad, with one edit, run through a wrapper. Nothing committed by this cell.
+
+Changes: M11 twin, six claims of provider 1900000069 with XS on the column-one line only, not flagged (R-25; DATA.md §7.3
+labels that denial EDT-2). M12 twin, six claims rendered by 1900000028 with billing NPIs 1900000010, 1900000036,
+1900000044, 1900000069, 1900000077, 1900000085 (all in data/plan/providers.jsonl; G-3 stays green: `acceptance/test_global.py`
+3 passed). Expected finding lands on the six rendering claims (AUD-1 Law: "The provider is the claim's rendering_npi").
+M10: seeded and twin records fed in reverse ID order (`_check_seeded_and_twin`), and the AUD-2 units records in reverse
+ID order. AUD-2 Law requires the sort: "the claim IDs that are its evidence, sorted". Fixed the R-25 comment: ZZ221, ZZ300
+and ZZ141 are active on their DOS; ZZ151 and ZZ131 are not; R-25 says pair dates are ignored.
+
+Commands:
+- `UV_OFFLINE=1 uv run --frozen pytest parts/audit acceptance/test_audit.py -q`: 4 collected, 4 passed, 0 failed, 0 skipped.
+- `uv run --frozen pytest acceptance/test_global.py -q`: 3 passed (G-3 green).
+- `uv run --frozen mypy --strict acceptance/test_audit.py parts/audit/tests/test_audit_cli_smoke.py`: clean. `ruff check` and
+  `ruff format --check`: clean.
+- Plant harness (scratchpad, not committed): each check function called with `_cli` pointed at the planted copy.
+
+Plant results (FAIL = caught):
+
+| Plant | Caught by | Reason |
+|---|---|---|
+| baseline (ac51ee7 product, unmodified) | none (all checks PASS) | |
+| M11: bypass read on any line | `_check_bypass_on_column_one` | FAIL: findings on CLM-2026-000381 are not `[]` (R-25 column-two only) |
+| M12: provider keyed by billing NPI | `_check_billing_key` | FAIL: findings on CLM-2026-000391 are `[]`, expected the six-ID bypass-saturation finding |
+| M10a: evidence in input order (rules only) | `_check_seeded_and_twin`, `test_aud2...` | FAIL: CLI exits 1, the contract refuses unsorted evidence (`must be sorted and unique`) |
+| M10b: input order and the contract's sort check removed | `_check_seeded_and_twin`, `test_aud2...` | FAIL: findings on CLM-2026-000306 list evidence 306..301 unsorted; AUD-2 records 197,190,188 unsorted |
+
+M10 is caught only because the inputs are now fed out of order. The earlier fixtures were already ascending, so input
+order and sorted order were the same, which is why an unsorted plant could pass them.
+
+ASK: none. AUD-2 Law states the sort, so the sort is asserted.
