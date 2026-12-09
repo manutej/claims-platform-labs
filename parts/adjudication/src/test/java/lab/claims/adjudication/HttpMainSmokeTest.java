@@ -1,6 +1,7 @@
 package lab.claims.adjudication;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -34,6 +35,11 @@ class HttpMainSmokeTest {
             return;
         }
         try {
+            // Verifier follow-up (spec/ARCHITECTURE.md §4): HttpMain binds only to the loopback address, never to a
+            // wildcard such as 0.0.0.0, so the record is reachable from this machine only.
+            assertTrue(server.getAddress().getAddress().isLoopbackAddress(),
+                    "ARCHITECTURE §4: HttpMain binds only to loopback, but the server is bound to "
+                            + server.getAddress().getAddress());
             int port = server.getAddress().getPort();
             String request = Files.readString(AdjSupport.repoRoot().resolve("contracts/examples/edited-claim.01.json"));
             HttpResponse<String> response = HttpClient.newHttpClient().send(

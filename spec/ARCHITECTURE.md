@@ -107,7 +107,7 @@ One convention for the five stage filters (`WAVE2-RULINGS.md` R-1):
 
 **HTTP layer (optional, two parts only).** `adjudication` ships `HttpMain` on the JDK's built-in
 `com.sun.net.httpserver` (no framework, at most 60 lines): `POST /v1/adjudicate` takes one edited-claim record and
-returns one adjudicated record. It calls the function the CLI calls. The `appeals` spec has one endpoint of
+returns one adjudicated record. It binds only to the loopback address, never a wildcard. It calls the function the CLI calls. The `appeals` spec has one endpoint of
 the same kind (`POST /v1/appeals`, Python standard library `http.server`); it is an early-finisher extension and
 the done-check ignores it. No lab step requires a running server. A realistic framework (Spring Boot, FastAPI) is rejected on the
 budget: each adds a dependency tree, a start-up time and a class of failure that teaches nothing about Copilot.
