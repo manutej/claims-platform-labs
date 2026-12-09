@@ -2,19 +2,20 @@
 
 Written from the law statements and their Yes/No examples only, plus the vendored tables under data/ where a law's
 example names a code. Each expected value carries its source above it: a law ID with its Yes or No example, or a
-data file line, or a DATA.md line.
+data file line, or a DATA.md line, or a WAVE2-RULINGS.md ruling (R-n).
 
-Product entry points the spec does not name (the green cell must provide these, or the owner renames them here and in
-the tests; see parts/coding/RED-RUN.md, ASK 1). Every check returns the ID of the refusing law, or None when accepted:
-  claims_coding.normalize.normalize(raw: str) -> str                                         COD-1
-  claims_coding.codeset.is_billable(code: str, table: Path) -> bool                          COD-2; COD-3 single-release form
-  claims_coding.registry.load_registry(reference: Path) -> Registry                          COD-3 full (step 2.4)
-      Registry.release_for(dos: str) -> Release, with Release.id: str
-  claims_coding.validate.check_diagnosis(code: str, dos: str, registry: Registry) -> str | None   COD-3 full
-  claims_coding.sequencing.sequence_law(codes: list[str]) -> str | None                      COD-4
-  claims_coding.age.age_on(dob: str, dos: str) -> int                                        COD-5
-  claims_coding.age.age_law(code: str, dob: str, dos: str, edits: Path) -> str | None        COD-5
-  console script claims-coding (ARCHITECTURE.md §4)                                          CLI smoke
+Product entry points (WAVE2-RULINGS.md R-2; the red cell's names, with the registry moved into codeset):
+  claims_coding.normalize.normalize(raw: str) -> str                                  COD-1
+  claims_coding.codeset.is_billable(code: str, table: Path) -> bool                   COD-2; COD-3 single-release form
+  claims_coding.codeset.load_registry(reference: Path) -> CodeSetRegistry             COD-3 full (step 2.4)
+      CodeSetRegistry.release_for(dos: str) -> Release | None, Release.id: str
+  claims_coding.validate.validate_dx(code: str, dos: str, registry) -> str | None     COD-2 and COD-3 full
+  claims_coding.sequencing.sequence_law(codes: list[str]) -> str | None               COD-4
+  claims_coding.age.age_on(dob: str, dos: str) -> int                                 COD-5
+  claims_coding.age.age_law(code: str, dob: str, dos: str, edits: Path) -> str | None COD-5
+  claims_coding.cli.main, console script claims-coding (WAVE2-RULINGS.md R-1, R-5)     CLI smoke
+
+Every check returns the ID of the refusing law, or None when the value is accepted.
 
 COD-3 is built in two steps (BUILD-PLAN.md wave 2). The single-release form (step 2.3) is
 test_cod3_single_release_form. The two ONTOLOGY tests, test_cod3_validity_follows_date_of_service and
@@ -82,6 +83,7 @@ def test_cod1_seventh_character_and_placeholder_preserved() -> None:
     assert normalize("  s72.001a  ") == "S72001A"
     # Data quirk: fy2026.tsv:27635 and fy2027.tsv:27750 carry QA00101 as code_dotted `QA0.0101`. It is 7 characters
     # with a letter in position 2. COD-1 Law allows 3 to 7 characters and removes one dot, so it normalizes to QA00101.
+    # R-6: confirmed as asserted; position-2 letters are data.
     assert normalize("QA0.0101") == "QA00101"
 
 
@@ -127,84 +129,90 @@ def test_cod3_single_release_form() -> None:
 
 
 def test_cod3_validity_follows_date_of_service(tmp_path: Path) -> None:
-    load_registry = _entry("claims_coding.registry", "load_registry")
-    check_diagnosis = _entry("claims_coding.validate", "check_diagnosis")
+    load_registry = _entry("claims_coding.codeset", "load_registry")
+    validate_dx = _entry("claims_coding.validate", "validate_dx")
     registry = load_registry(DATA)
-    # COD-3 Yes: M722 on 2026-09-30 is valid (FY2026, flag 1). The return value is None when accepted.
-    assert check_diagnosis("M722", "2026-09-30", registry) is None
+    # COD-3 Yes: M722 on 2026-09-30 is valid (FY2026, flag 1). None means accepted.
+    assert validate_dx("M722", "2026-09-30", registry) is None
     # COD-3 Yes: M7221 on 2026-10-01 is valid (FY2027).
-    assert check_diagnosis("M7221", "2026-10-01", registry) is None
-    # COD-3 No: M722 on 2026-10-01 is rejected (FY2027 makes it a header). Refused; the law ID is ASK 2.
-    assert check_diagnosis("M722", "2026-10-01", registry) is not None
-    # COD-3 No: M7221 on 2026-09-30 is rejected (not yet in the set). Refused; the law ID is ASK 2.
-    assert check_diagnosis("M7221", "2026-09-30", registry) is not None
-    # DATA.md:132 (COD-3 fixture rows): I420 on 2026-11-15 (header in FY2027) is refused.
-    assert check_diagnosis("I420", "2026-11-15", registry) is not None
-    # DATA.md:132 (COD-3 fixture rows): I4201 on 2026-08-20 (not yet in FY2026) is refused.
-    assert check_diagnosis("I4201", "2026-08-20", registry) is not None
+    assert validate_dx("M7221", "2026-10-01", registry) is None
+    # COD-3 No: M722 on 2026-10-01 is rejected with COD-3 (FY2027 makes it a header; billable in FY2026). R-3.
+    assert validate_dx("M722", "2026-10-01", registry) == "COD-3"
+    # COD-3 No: M7221 on 2026-09-30 is rejected with COD-3 (not yet in the set; billable in FY2027). R-3.
+    assert validate_dx("M7221", "2026-09-30", registry) == "COD-3"
+    # R-3 and DATA.md:132: I420 on 2026-11-15 (billable FY2026, header FY2027) is COD-3.
+    assert validate_dx("I420", "2026-11-15", registry) == "COD-3"
+    # R-3 and DATA.md:132: I4201 on 2026-08-20 (billable FY2027, not in FY2026) is COD-3.
+    assert validate_dx("I4201", "2026-08-20", registry) == "COD-3"
+    # R-3 (COD-2 case): S72001 is billable in no release, so it is COD-2 on either date.
+    assert validate_dx("S72001", "2026-10-01", registry) == "COD-2"
+    # R-3 (COD-2 case): A00 is billable in no release, so it is COD-2.
+    assert validate_dx("A00", "2026-09-30", registry) == "COD-2"
+
     # COD-3 Law: a release is in force from its effective date until the next release's. DATA.md §2.3 gives the two
     # rows: icd10cm-fy2026 from 2025-10-01, icd10cm-fy2027 from 2026-10-01.
     assert registry.release_for("2025-10-01").id == "icd10cm-fy2026"
     assert registry.release_for("2026-09-30").id == "icd10cm-fy2026"
     assert registry.release_for("2026-10-01").id == "icd10cm-fy2027"
+    # COD-3 Law: a DOS before the first release's effective date has no release (R-3, and ONTOLOGY COD-3 Law).
+    assert registry.release_for("2025-09-30") is None
+    # R-3: the code is refused with COD-3 because E119 is billable in FY2026 (fy2026.tsv:4294), not because of the date.
+    assert validate_dx("E119", "2025-09-30", registry) == "COD-3"
 
-    # DATA.md:255-259 (ruling 7.5): a third release row needs no code change. Write a temporary releases.json with a
-    # third row effective 2027-04-01, whose file is a copy of fy2027.tsv, and require the loader to return it.
+    # DATA.md:151-169 (ruling 7.5 as amended by R-36): a third release row needs no code change. A temporary
+    # releases.json holds a third row, effective 2027-10-01, id icd10cm-fy2028, whose file is a copy of fy2027.tsv.
+    # The id must match the contract pattern ^icd10cm-fy[0-9]{4}$ (R-36), so the row is named icd10cm-fy2028.
     reference = tmp_path / "reference"
     (reference / "icd10cm").mkdir(parents=True)
     shutil.copyfile(FY26, reference / "icd10cm" / "fy2026.tsv")
     shutil.copyfile(FY27, reference / "icd10cm" / "fy2027.tsv")
-    shutil.copyfile(FY27, reference / "icd10cm" / "fy2027-apr.tsv")
+    shutil.copyfile(FY27, reference / "icd10cm" / "fy2028.tsv")
     _write_releases(
         reference,
         [
             {"id": "icd10cm-fy2026", "effective": "2025-10-01", "file": "fy2026.tsv"},
             {"id": "icd10cm-fy2027", "effective": "2026-10-01", "file": "fy2027.tsv"},
-            {
-                "id": "icd10cm-fy2027-apr",
-                "effective": "2027-04-01",
-                "file": "fy2027-apr.tsv",
-            },
+            {"id": "icd10cm-fy2028", "effective": "2027-10-01", "file": "fy2028.tsv"},
         ],
     )
     three = load_registry(reference)
-    # DATA.md:255-259: the third row is returned for its effective date with no source change.
-    assert three.release_for("2027-04-01").id == "icd10cm-fy2027-apr"
-    # The day before the third row's effective date is still the FY2027 release.
-    assert three.release_for("2027-03-31").id == "icd10cm-fy2027"
+    # R-36: the third row is returned for its effective date with no source change.
+    assert three.release_for("2027-10-01").id == "icd10cm-fy2028"
+    # R-36: the day before the third row's effective date is still the FY2027 release.
+    assert three.release_for("2027-09-30").id == "icd10cm-fy2027"
 
 
 def test_cod3_result_is_independent_of_claim_order() -> None:
-    load_registry = _entry("claims_coding.registry", "load_registry")
-    check_diagnosis = _entry("claims_coding.validate", "check_diagnosis")
-    # The four claims are the COD-3 Yes and No examples. Expected validity, from those examples:
-    #   M722 on 2026-09-30 valid (Yes); M7221 on 2026-10-01 valid (Yes);
-    #   M722 on 2026-10-01 refused (No); M7221 on 2026-09-30 refused (No).
+    load_registry = _entry("claims_coding.codeset", "load_registry")
+    validate_dx = _entry("claims_coding.validate", "validate_dx")
+    # The four claims are the COD-3 Yes and No examples. Expected result, from those examples and R-3:
+    #   M722 on 2026-09-30: accepted (COD-3 Yes), so None.
+    #   M722 on 2026-10-01: refused with COD-3 (COD-3 No, R-3).
+    #   M7221 on 2026-09-30: refused with COD-3 (COD-3 No, R-3).
+    #   M7221 on 2026-10-01: accepted (COD-3 Yes), so None.
     claims = [
         ("M722", "2026-09-30"),
         ("M722", "2026-10-01"),
         ("M7221", "2026-09-30"),
         ("M7221", "2026-10-01"),
     ]
-    expected = {
-        ("M722", "2026-09-30"): True,
-        ("M722", "2026-10-01"): False,
-        ("M7221", "2026-09-30"): False,
-        ("M7221", "2026-10-01"): True,
+    expected: dict[tuple[str, str], str | None] = {
+        ("M722", "2026-09-30"): None,
+        ("M722", "2026-10-01"): "COD-3",
+        ("M7221", "2026-09-30"): "COD-3",
+        ("M7221", "2026-10-01"): None,
     }
 
     # One registry instance, forward order: the first M722 fills any cache before the second M722 is checked.
     warm = load_registry(DATA)
-    forward = {c: check_diagnosis(c[0], c[1], warm) is None for c in claims}
+    forward = {c: validate_dx(c[0], c[1], warm) for c in claims}
     assert forward == expected
     # The same instance, reverse order: a cache keyed by code alone would now answer M722 on 2026-10-01 as valid.
-    reverse = {c: check_diagnosis(c[0], c[1], warm) is None for c in reversed(claims)}
+    reverse = {c: validate_dx(c[0], c[1], warm) for c in reversed(claims)}
     assert reverse == expected
     # A cold instance, reverse order.
     cold = load_registry(DATA)
-    cold_reverse = {
-        c: check_diagnosis(c[0], c[1], cold) is None for c in reversed(claims)
-    }
+    cold_reverse = {c: validate_dx(c[0], c[1], cold) for c in reversed(claims)}
     assert cold_reverse == expected
 
 
@@ -269,10 +277,11 @@ def test_cod5_age_boundaries_and_leap_day() -> None:
 
 
 def test_cli_smoke_runs_on_fixture_slice(tmp_path: Path) -> None:
-    """The claims-coding CLI runs on its fixture slice and exits 0 (ARCHITECTURE.md §4 command line).
+    """The claims-coding CLI runs on its fixture slice, exits 0, and writes exactly the golden coded records.
 
-    The slice is the two intake-output examples (contracts/examples/claim.01.json and claim.02.json). Intake output is
-    not committed, and data/fixtures/claims.jsonl is intake input, so the golden claim records are the slice.
+    The slice is contracts/examples/claim.01.json and claim.02.json (WAVE2-RULINGS.md R-5). The oracle is
+    coded-claim.01.json followed by coded-claim.02.json, each already ending in a line feed (R-39). Both claims are
+    accepted, so the rejects file must be absent or empty (R-35: refusals go only to --rejects, never to stdout).
     """
     exe = Path(sys.executable).parent / "claims-coding"
     assert exe.exists(), (
@@ -282,13 +291,14 @@ def test_cli_smoke_runs_on_fixture_slice(tmp_path: Path) -> None:
         (EXAMPLES / name).read_text(encoding="utf-8").strip()
         for name in ("claim.01.json", "claim.02.json")
     ]
+    rejects = tmp_path / "rejects.jsonl"
     proc = subprocess.run(
         [
             str(exe),
             "--reference",
             str(DATA),
             "--rejects",
-            str(tmp_path / "rejects.jsonl"),
+            str(rejects),
         ],
         input="\n".join(lines) + "\n",
         capture_output=True,
@@ -299,3 +309,11 @@ def test_cli_smoke_runs_on_fixture_slice(tmp_path: Path) -> None:
     assert proc.returncode == 0, (
         f"claims-coding exited {proc.returncode}: {proc.stderr.strip()[:300]}"
     )
+    # R-5 oracle: stdout is exactly the two golden coded-claim records, in order.
+    golden = "".join(
+        (EXAMPLES / name).read_text(encoding="utf-8")
+        for name in ("coded-claim.01.json", "coded-claim.02.json")
+    )
+    assert proc.stdout == golden
+    # R-5 and R-35: nothing was refused, so the rejects file is absent or empty.
+    assert not rejects.exists() or rejects.read_text(encoding="utf-8") == ""

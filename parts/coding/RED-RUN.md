@@ -66,3 +66,38 @@ fails on an import or collection error (`_entry()` looks each entry point up by 
 - `acceptance/test_global.py::test_g3_no_shipped_identifier_is_real` is red at this revision, from another lane's
   untracked file: `acceptance/test_intake.py` contains `(the spec's INT-1 No example, withheld: it passes the real check)`, which the scan flags as a real-check-passing value
   starting with 1. This lane did not touch that file. The main session should check it before the wave closes.
+
+## Post-rulings
+
+Applied: `spec/WAVE2-RULINGS.md` at a25a69b (R-2 to R-6, R-35, R-36, R-39; the index row for coding). Change tests
+only, no product code, nothing committed.
+
+Changes to `acceptance/test_coding.py`, with the ruling that sets each:
+
+- Entry points (R-2): `registry.load_registry` becomes `codeset.load_registry`; `validate.check_diagnosis` becomes
+  `validate.validate_dx`; `release_for` returns `Release | None`.
+- COD-3 refusal IDs (R-3): the four `is not None` checks become `== "COD-3"`. Added `S72001` on 2026-10-01 and `A00` on
+  2026-09-30 as `== "COD-2"`; `release_for("2025-09-30") is None`; `validate_dx("E119", "2025-09-30") == "COD-3"`
+  (`fy2026.tsv:4294`).
+- Third release row (R-36): `icd10cm-fy2028`, effective 2027-10-01, file `fy2028.tsv`; asserts `2027-10-01` gives
+  `icd10cm-fy2028` and `2027-09-30` gives `icd10cm-fy2027`. This replaces the 2027-04-01 row of DATA.md §7.5.
+- Order test (R-3): compares the full result (`None` or the law ID) for each claim, forward, reverse and cold.
+- CLI smoke (R-5, R-35, R-39): stdout must equal `coded-claim.01.json` then `coded-claim.02.json` exactly; the rejects
+  file must be absent or empty.
+- ASK 1 to 4 above are closed by R-2 to R-5. ASK 5 (QA00101) is confirmed by R-6.
+
+Run: `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_coding.py -q -rA` at revision `a25a69b`.
+Counts: collected 8, failed 8, passed 0, skipped 0. `mypy --strict` and `ruff check` clean.
+
+Reason each test is red (every one an assertion on a missing entry point, none an import or collection error):
+
+- `test_cod1_seventh_character_and_placeholder_preserved`: `claims_coding.normalize does not exist yet`.
+- `test_cod2_header_codes_are_not_billable`: `claims_coding.codeset does not exist yet`.
+- `test_cod3_single_release_form` (step 2.3): `claims_coding.codeset does not exist yet`.
+- `test_cod3_validity_follows_date_of_service` (step 2.4): `claims_coding.codeset does not exist yet`. Once `codeset`
+  exists with `is_billable`, it reports `claims_coding.codeset.load_registry does not exist yet`.
+- `test_cod3_result_is_independent_of_claim_order` (step 2.4): `claims_coding.codeset does not exist yet`. Same
+  sequence as above.
+- `test_cod4_principal_and_duplicates`: `claims_coding.sequencing does not exist yet`.
+- `test_cod5_age_boundaries_and_leap_day`: `claims_coding.age does not exist yet`.
+- `test_cli_smoke_runs_on_fixture_slice`: `claims-coding console script is not installed (parts/coding has no CLI yet)`.

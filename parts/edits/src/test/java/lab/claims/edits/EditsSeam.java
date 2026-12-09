@@ -1,7 +1,6 @@
 package lab.claims.edits;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -22,7 +21,7 @@ import java.util.List;
  * Test-side seam for the edits stage (EDT-1 to EDT-3). The product entry point does not exist yet, so it is found by
  * reflection: a missing class or method fails the test with an assertion message and the test source still compiles.
  *
- * <p>Entry point the tests expect (not fixed by the spec; ASK in RED-RUN.md):
+ * <p>Entry point (confirmed by WAVE2-RULINGS.md R-14):
  * {@code lab.claims.edits.EditsCli.editClaim(String codedClaimJson, Path planDir)}, returning one edited-claim record
  * (contracts/edited-claim.schema.json) as a JSON string. Tables are read from {@code data/plan/} in the repository.
  */
@@ -150,12 +149,5 @@ final class EditsSeam {
         assertEquals("deny", node.path("status").asText("missing"), "line " + line + " status");
         assertEquals(law, node.path("law").asText("missing"), "line " + line + " law");
         assertEquals(reason, node.path("reason").asText("missing"), "line " + line + " reason");
-    }
-
-    /** A denial whose law is not asserted: used only where the spec and its example disagree (see RED-RUN.md ASK). */
-    static void assertDenied(JsonNode edited, int line) {
-        JsonNode node = result(edited, line);
-        assertEquals("deny", node.path("status").asText("missing"), "line " + line + " status");
-        assertFalse(node.path("law").asText("").isEmpty(), "line " + line + " must name a law");
     }
 }

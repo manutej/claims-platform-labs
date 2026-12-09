@@ -75,4 +75,32 @@ class Edt1PtpTest {
         assertDeny(edited, 1, "EDT-1", "PLAN-110");
         assertPass(edited, 2);
     }
+
+    /**
+     * WAVE2-RULINGS.md R-35: EDT-1 and EDT-2 are judged before EDT-3. Line 2 is ZZ101 with 3 units: over its limit of 2
+     * (unit_limits.csv line 4), and column two of the indicator-0 pair (ZZ100, ZZ101) (ptp_pairs.csv line 7). The pair
+     * denial wins: line 2 is EDT-1, PLAN-110, not EDT-3. Line 1 (ZZ100, 1 unit, limit 1) is column one and passes.
+     */
+    @Test
+    void pairDenialIsJudgedBeforeTheUnitLimit() {
+        JsonNode edited = edit(codedClaim("CLM-2026-000108",
+                line("2026-11-11", "ZZ100", 1), line("2026-11-11", "ZZ101", 3)));
+        assertPass(edited, 1);
+        assertDeny(edited, 2, "EDT-1", "PLAN-110");
+    }
+
+    /**
+     * WAVE2-RULINGS.md R-35: "the column-one line counts as billed even when another edit denies it". Pairs
+     * (ZZ100, ZZ101) indicator 0 (ptp_pairs.csv line 7) and (ZZ101, ZZ102) indicator 1 (ptp_pairs.csv line 8), all
+     * effective 2025-10-01 with no deletion. ZZ100 passes. ZZ101 is denied by the first pair and still counts as billed,
+     * so ZZ102 (line 3) is denied by the second pair. Both denials are EDT-1, PLAN-110 (no modifiers).
+     */
+    @Test
+    void chainedPairsDenyEachColumnTwo() {
+        JsonNode edited = edit(codedClaim("CLM-2026-000109",
+                line("2026-11-11", "ZZ100", 1), line("2026-11-11", "ZZ101", 1), line("2026-11-11", "ZZ102", 1)));
+        assertPass(edited, 1);
+        assertDeny(edited, 2, "EDT-1", "PLAN-110");
+        assertDeny(edited, 3, "EDT-1", "PLAN-110");
+    }
 }

@@ -1,7 +1,6 @@
 package lab.claims.edits;
 
 import static lab.claims.edits.EditsSeam.assertDeny;
-import static lab.claims.edits.EditsSeam.assertDenied;
 import static lab.claims.edits.EditsSeam.assertPass;
 import static lab.claims.edits.EditsSeam.codedClaim;
 import static lab.claims.edits.EditsSeam.edit;
@@ -19,8 +18,10 @@ class Edt2ModifierTest {
 
     /**
      * EDT-2 Yes: pair (ZZ140, ZZ141, indicator 1), ZZ141 billed with XS: both lines pass.
-     * EDT-2 No: pair (ZZ120, ZZ121, indicator 0), ZZ121 billed with XS: still denied. The spec and its example disagree
-     * on the denial's law (the law text says EDT-1, the example says EDT-2), so only the denial is asserted (ASK).
+     * EDT-2 No: pair (ZZ120, ZZ121, indicator 0), ZZ121 billed with XS: still denied with EDT-2, PLAN-111 (WAVE2-RULINGS.md
+     * R-16; ONTOLOGY EDT-2 No).
+     * Column-one modifier: pair (ZZ120, ZZ121), ZZ120 billed with XS, ZZ121 with no modifier, DOS 2026-11-11: line 1
+     * passes, line 2 is EDT-2, PLAN-111 (R-16: either line carrying a bypass modifier labels the denial EDT-2).
      */
     @Test
     void bypassRequiresIndicatorOne() {
@@ -32,7 +33,12 @@ class Edt2ModifierTest {
         JsonNode indicatorZero = edit(codedClaim("CLM-2026-000202",
                 line("2026-11-11", "ZZ120", 1), line("2026-11-11", "ZZ121", 1, "XS")));
         assertPass(indicatorZero, 1);
-        assertDenied(indicatorZero, 2);
+        assertDeny(indicatorZero, 2, "EDT-2", "PLAN-111");
+
+        JsonNode columnOne = edit(codedClaim("CLM-2026-000207",
+                line("2026-11-11", "ZZ120", 1, "XS"), line("2026-11-11", "ZZ121", 1)));
+        assertPass(columnOne, 1);
+        assertDeny(columnOne, 2, "EDT-2", "PLAN-111");
     }
 
     /**
@@ -48,8 +54,8 @@ class Edt2ModifierTest {
     }
 
     /**
-     * EDT-2 Law: only the four modifiers in bypass_modifiers.csv lift a denial. RT is not in the list, so ZZ141 stays
-     * denied. Its law is EDT-1 (no bypass modifier on the line); reason PLAN-110 as in EDT-1's row.
+     * EDT-2 Law: only the four modifiers in bypass_modifiers.csv lift a denial. RT is not in the list, so it is not a
+     * bypass modifier (WAVE2-RULINGS.md R-16) and ZZ141 stays denied with EDT-1, PLAN-110.
      */
     @Test
     void modifierOutsideTheListDoesNotBypass() {
@@ -61,14 +67,15 @@ class Edt2ModifierTest {
 
     /**
      * EDT-2 Law: "Indicator 9 grants nothing". Pair (ZZ150, ZZ151) is active on 2025-10-01 (row 6), XU on ZZ151 does not
-     * lift the denial of ZZ151 (DATA.md §7.3). The law's label for this denial is not asserted (ASK, as above).
+     * lift the denial of ZZ151. ONTOLOGY EDT-2 No (indicator 9, XU on ZZ151, 2025-10-01): denied with EDT-2, PLAN-111
+     * (WAVE2-RULINGS.md R-16).
      */
     @Test
     void indicatorNineGrantsNothing() {
         JsonNode edited = edit(codedClaim("CLM-2025-000205",
                 line("2025-10-01", "ZZ150", 1), line("2025-10-01", "ZZ151", 1, "XU")));
         assertPass(edited, 1);
-        assertDenied(edited, 2);
+        assertDeny(edited, 2, "EDT-2", "PLAN-111");
     }
 
     /**

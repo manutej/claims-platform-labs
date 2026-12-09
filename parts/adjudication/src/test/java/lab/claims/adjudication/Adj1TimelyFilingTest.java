@@ -49,6 +49,17 @@ class Adj1TimelyFilingTest {
                 "ADJ-1 No: the late line's denial must name law ADJ-1");
         assertEquals(0L, lateLine.path("paid_cents").asLong(),
                 "ADJ-1 No: a denied line pays nothing");
+        // R-35 (spec/WAVE2-RULINGS.md): a denied line has allowed_cents 0, a denial, and exactly one PLAN adjustment
+        // equal to billed_cents (18500, edited-claim.01 line 1 as set above) with the same law and reason.
+        assertEquals(0L, lateLine.path("allowed_cents").asLong(),
+                "R-35: a denied line has allowed_cents 0");
+        assertEquals(1, lateLine.path("adjustments").size(),
+                "R-35: a denied line has exactly one adjustment");
+        assertEquals("PLAN", lateDenial.path("group").asText(), "R-35: the denial adjustment is a PLAN adjustment");
+        assertEquals(18500L, lateDenial.path("amount_cents").asLong(),
+                "R-35: the PLAN adjustment equals billed_cents 18500");
+        assertEquals("ADJ-1", lateLine.path("denial").path("law").asText(),
+                "R-35: the denial names law ADJ-1");
 
         // ADJ-1 Law, 29 February rule: 29 February 2028 plus one calendar year is 28 February 2029. The statement
         // gives this boundary; no Yes or No example covers it.

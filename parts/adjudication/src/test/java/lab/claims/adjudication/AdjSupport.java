@@ -10,20 +10,18 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.stream.Stream;
 
 /**
  * Test-side access to the adjudication part, so that a missing class or method fails as an assertion (this source
- * still compiles) rather than as a compile error. Entry points the spec does not name (the interface the green cell
- * must provide; ARCHITECTURE.md §4 says HttpMain "calls the function the CLI calls"):
+ * still compiles) rather than as a compile error. Entry points, as ruled in spec/WAVE2-RULINGS.md R-1 and R-18:
  *
  * <ul>
- *   <li>{@code lab.claims.adjudication.Adjudicator.adjudicate(String planDir, String editedClaimJson)} returns one
- *       adjudicated-claim record as JSON text. Both the CLI and HttpMain call it.</li>
- *   <li>{@code lab.claims.adjudication.HttpMain.start(String planDir, int port)} returns a started
+ *   <li>{@code lab.claims.adjudication.AdjudicationCli.adjudicateClaim(String editedClaimJson, Path planDir)} returns
+ *       one adjudicated-claim record as JSON text. The CLI and HttpMain both call it.</li>
+ *   <li>{@code lab.claims.adjudication.HttpMain.start(Path planDir, int port)} returns a started
  *       {@code com.sun.net.httpserver.HttpServer}.</li>
- *   <li>{@code lab.claims.adjudication.AdjudicationCli.main(String[])} reads edited-claim JSON lines on stdin
- *       with {@code --plan <dir>} and writes adjudicated-claim JSON lines to stdout.</li>
+ *   <li>{@code lab.claims.adjudication.AdjudicationCli.main(String[])} takes {@code --plan DIR}, reads one
+ *       edited-claim JSON record per stdin line and writes one adjudicated-claim record per stdout line.</li>
  * </ul>
  */
 final class AdjSupport {
@@ -69,15 +67,15 @@ final class AdjSupport {
         }
     }
 
-    /** Runs the adjudication entry point on one edited-claim record and returns the adjudicated record. */
+    /** Runs AdjudicationCli.adjudicateClaim on one edited-claim record and returns the adjudicated record. */
     static JsonNode adjudicate(Path plan, ObjectNode edited) throws Exception {
-        Class<?> type = loadOrFail("lab.claims.adjudication.Adjudicator");
-        Method adjudicate = methodOrFail(type, "adjudicate", String.class, String.class);
+        Class<?> type = loadOrFail("lab.claims.adjudication.AdjudicationCli");
+        Method adjudicateClaim = methodOrFail(type, "adjudicateClaim", String.class, Path.class);
         try {
-            String out = (String) adjudicate.invoke(null, plan.toString(), JSON.writeValueAsString(edited));
+            String out = (String) adjudicateClaim.invoke(null, JSON.writeValueAsString(edited), plan);
             return JSON.readTree(out);
         } catch (InvocationTargetException thrown) {
-            throw new AssertionError("adjudicate threw " + thrown.getCause(), thrown.getCause());
+            throw new AssertionError("adjudicateClaim threw " + thrown.getCause(), thrown.getCause());
         }
     }
 
@@ -113,23 +111,7 @@ final class AdjSupport {
         return total;
     }
 
-    /** A copy of the real plan tables, with members.jsonl replaced by the given text. */
-    static Path tempPlan(String membersJsonl) throws IOException {
-        Path dir = Files.createTempDirectory("adj-plan");
-        try (Stream<Path> files = Files.list(planDir())) {
-            for (Path file : files.filter(Files::isRegularFile).toList()) {
-                Files.copy(file, dir.resolve(file.getFileName()));
-            }
-        }
-        Files.writeString(dir.resolve("members.jsonl"), membersJsonl);
-        return dir;
-    }
-
-    static String realMembers() throws IOException {
-        return Files.readString(planDir().resolve("members.jsonl"));
-    }
-
-    /** Sets the one line of an edited-claim example: date of service, POS, units and billed amount. */
+    /** Sets the one line of an edited-claim example: date of service, POS and billed amount. */
     static void setLine(ObjectNode edited, String dos, String pos, long billedCents) {
         ObjectNode line = (ObjectNode) edited.withArray("lines").get(0);
         line.put("dos", dos);
@@ -143,8 +125,9 @@ final class AdjSupport {
         member.put("dob", dob);
     }
 
-    static void setNetworkNpi(ObjectNode edited, String npi) {
-        edited.put("billing_npi", npi);
-        edited.put("rendering_npi", npi);
+    /** Billing and rendering NPI. ADJ-3 selects the network from the rendering NPI (R-21). */
+    static void setNpis(ObjectNode edited, String billingNpi, String renderingNpi) {
+        edited.put("billing_npi", billingNpi);
+        edited.put("rendering_npi", renderingNpi);
     }
 }
