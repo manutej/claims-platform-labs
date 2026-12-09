@@ -136,3 +136,36 @@ keyed by the release's table path, so the cache key is already (code, release). 
 Size of the phase B diff in `parts/coding/src` against 528d121: 35 lines in `codeset.py` (34 added, 1 removed) and
 195 lines in 4 new files, 230 lines in all (plus 3 in `pyproject.toml`).
 Budget: parts/coding 222 / 650 lines. No ASK.
+
+## Verifier follow-up
+
+Command: `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_coding.py -q -rA`. Revision `ddaf0f0` (HEAD moved to
+`20cb020`, a WIP snapshot by another thread that carries the same test file; nothing committed here). Product code was
+not changed; each plant below was applied to `parts/coding/src/claims_coding` and reverted with `git checkout`
+(`git diff` on that path is empty afterwards).
+
+Counts at HEAD: collected 12, passed 11, failed 1, skipped 0. `mypy --strict` and `ruff check` clean.
+
+New or changed tests, each with its red:
+
+- `test_cod3_release_follows_line_dos_not_received_date` (fault 1, F5: release from `received_date`): plant red,
+  `AssertionError: refused with COD-3, expected accepted`. Green at HEAD. Law: ONTOLOGY COD preamble ("a claim's date
+  of service for coding is its earliest line DOS"), G-1, WAVE2-RULINGS R-35.
+- `test_cod4_principal_is_first_listed_by_seq_not_input_order` (fault 2, F9: no sort by seq): plant red,
+  `AssertionError: refused with COD-4, expected accepted`. Green at HEAD.
+- `test_cod2_pre_release_codes_are_refused_by_the_billable_rule` (fault 3, pre-release code refused COD-2): plant red,
+  `AssertionError: assert 'COD-2' == 'COD-3'` on the E119 line. Green at HEAD. The S72001 line only asserts refusal (ASK 6).
+- `test_malformed_code_is_refused_and_later_claims_are_still_coded` (fault 4, an 8-character code): red at HEAD,
+  `AssertionError: run exited 1 instead of carrying on`. `normalize` raises `ValueError`, `run` returns 1 and no later
+  claim is coded. Expected: exit 0, the valid claim on stdout, one reject for the malformed claim.
+- Stale comment (item 5): the header now says the two ONTOLOGY COD-3 tests test the registry and the cache key; it no
+  longer says they stay red until step 2.4.
+
+ASK 6 (pre-release S72001): WAVE2-RULINGS R-3 says "S72001 ... COD-2 on any date", and its final sentence says a DOS
+before the first release returns COD-3. ONTOLOGY COD-3 Law says the same. The two readings conflict for a code that is
+billable in no release, so the test asserts refusal only. The owner should choose COD-2 or COD-3.
+
+ASK 7 (malformed code): COD-1 says the result is 3 to 7 characters but does not say what happens to a longer code. COD-2
+("valid only if the release table has it") and G-6 (every refusal carries a law and reason; records in = out + rejects)
+point to a reject with a law. The test asserts a reject carrying a law and a reason, not which law. The owner should
+name the law ID, and whether `normalize` raises or returns the 8-character text for COD-2 to refuse.

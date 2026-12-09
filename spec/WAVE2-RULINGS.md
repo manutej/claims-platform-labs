@@ -445,3 +445,12 @@ Every lane re-runs its red command after these edits and updates its `RED-RUN.md
   `^[0-9]+(\.[0-9]+)?$` (a JSON Schema pattern is ECMA-262, where `$` matches only at the end of the input). Both are
   therefore "an input line that is not a record of the stage's input shape": exit 1, and nothing is written for that
   claim. Python's `re` `$` also matches before a trailing newline, so the parser must use `fullmatch` or `\Z`.
+- **Coding ASK 6 (R-3 against ONTOLOGY COD-3 before the first release).** R-3's "`S72001` ... `COD-2` on any date"
+  and COD-3's "a DOS before the first release ... is refused with `COD-3`" disagree for a non-billable code before
+  the first release. The law text in `ONTOLOGY.md` wins: with no release in force, every code is refused with
+  `COD-3`. R-3's examples hold for any date that has a release in force. (This supersedes the orchestrator's
+  message to the red cell, which read it the other way.)
+- **Coding ASK 7 (an 8-character code).** `diagnoses[].raw` is free text in the stage's input shape, so a long code
+  is not an input-shape error (R-1) and must not stop the run. `normalize` returns the canonical text without
+  raising; a code outside 3 to 7 characters is billable in no release, so the claim is refused with `COD-2`
+  (reason `CODE-010`) and the run carries on.

@@ -278,7 +278,8 @@ line, denied or not.
 ### EDT-2 A modifier bypasses a pair only when the pair allows it
 - **Law**: a column-two denial is lifted only if the pair's modifier indicator is 1 and either line of the pair carries
   a modifier from `bypass_modifiers.csv` (`XE`, `XP`, `XS`, `XU`). Indicator 0 is never bypassed. Indicator 9 grants
-  nothing. When either line carries a bypass modifier and the denial stands, it is labelled `EDT-2` with reason
+  nothing. A column-two line paired with several column-one lines is judged pair by pair: its denial stands if
+  any one of those pairs is not lifted (verifier note, wave 2; no row of `ptp_pairs.csv` exercises it yet). When either line carries a bypass modifier and the denial stands, it is labelled `EDT-2` with reason
   `PLAN-111`; with no bypass modifier on either line it is `EDT-1` with `PLAN-110`. A modifier outside the list (`RT`)
   is not a bypass modifier.
 - **Why**: indicator values 0, 1, 9 are defined in the file header (`FINDINGS.md` §1, same caveat as EDT-1); OIG: 40 percent of pairs billed with the bypass
@@ -292,7 +293,8 @@ line, denied or not.
 ### EDT-3 A unit limit of zero is a limit, and date-of-service limits sum across lines
 - **Law**: `limitFor(code, dos)` returns "no limit" only when the code has no row. A limit of 0 denies every unit. When
   the row's adjudication indicator is 2 or 3, units are summed over all lines for the same member, code and DOS, and if
-  the sum exceeds the limit all those lines are denied; when it is 1 each line is judged alone (plan rule).
+  the sum exceeds the limit all those lines are denied; when it is 1 each line is judged alone (plan rule). `unit_limits.csv` has no date column, so
+  `dos` cannot change the limit today; a dated table would need this law amended first (verifier note, wave 2).
 - **Why**: an MUE is the maximum units "on the vast majority of appropriately reported claims" [S32]; OIG: "6 units ...
   incorrectly billed 60" [S67], and 66 percent of the overpayments "could have been prevented" [S66].
 - **Yes**: `ZZ310` (limit 6, indicator 3): lines of 2 and 4 units pass. A code with no row: any units pass.

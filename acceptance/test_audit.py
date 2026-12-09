@@ -109,15 +109,27 @@ def _header(claim_id: str, npi: str) -> dict[str, Any]:
     }
 
 
-def _pair_claim(claim_id: str, npi: str, modifiers: list[str]) -> dict[str, Any]:
+def _pair_claim(
+    claim_id: str,
+    npi: str,
+    modifiers: list[str],
+    column_one_modifiers: list[str] | None = None,
+    billing_npi: str | None = None,
+) -> dict[str, Any]:
     # Pair ZZ120 (column one) with ZZ121 (column two), effective 2025-10-01, modifier_indicator 0
     # (data/plan/ptp_pairs.csv row 1; ONTOLOGY EDT-1 Yes uses the same pair). A bypass modifier never lifts a
     # denial on indicator 0 (ONTOLOGY EDT-2 No: "still denied with EDT-2"). Without a modifier the denial is EDT-1,
-    # PLAN-110 (data/plan/reason_codes.csv). With a bypass modifier it is EDT-2, PLAN-111 (DATA.md §7.3 labelling).
-    law, reason = ("EDT-2", "PLAN-111") if modifiers else ("EDT-1", "PLAN-110")
+    # PLAN-110 (data/plan/reason_codes.csv). A bypass modifier on either line makes it EDT-2, PLAN-111
+    # (DATA.md §7.3 labelling: "labelled EDT-2 when either line carries a bypass modifier").
+    column_one = column_one_modifiers or []
+    law, reason = (
+        ("EDT-2", "PLAN-111") if modifiers or column_one else ("EDT-1", "PLAN-110")
+    )
     record = _header(claim_id, npi)
+    if billing_npi is not None:
+        record["billing_npi"] = billing_npi  # R-30 / AUD-1: the provider is the rendering NPI, not this one
     record["lines"] = [
-        _line(1, "ZZ120", [], 1, COLUMN_ONE_FEE, DOS),
+        _line(1, "ZZ120", column_one, 1, COLUMN_ONE_FEE, DOS),
         _line(2, "ZZ121", modifiers, 1, COLUMN_TWO_FEE, DOS),
     ]
     record["edits"] = {
@@ -311,16 +323,46 @@ def _check_seeded_and_twin() -> None:
     twin_ids = _ids(311, 6)
     seeded = _pair_saturation(seeded_ids, SEEDED_NPI, 6)
     twin = _pair_saturation(twin_ids, TWIN_NPI, 1)
-    inputs = seeded + twin
+    # Fed in reverse ID order: the evidence must still come out sorted (AUD-2 Law; see the AUD-2 test).
+    inputs = list(reversed(seeded + twin))
     _assert_valid_inputs("AUD-1", inputs)
     out = _run_audit("AUD-1", inputs)
     expected = {cid: [_saturation(seeded_ids)] for cid in seeded_ids}
     _assert_placement("AUD-1", out, inputs, expected)
 
 
+def _check_bypass_on_column_one() -> None:
+    # R-25 and AUD-1 Law: bypass saturation reads the bypass modifier only on column-two lines. Six claims of provider
+    # 1900000069 (providers.jsonl) carry XS on the column-one line (ZZ120) and none on the column-two line (ZZ121).
+    # Each denial is labelled EDT-2 because a line carries a bypass modifier (DATA.md §7.3). B counts 0 of N = 6
+    # column-two lines, so nothing fires and every record carries no finding.
+    ids = _ids(381, 6)
+    inputs = [_pair_claim(cid, "1900000069", [], ["XS"]) for cid in ids]
+    _assert_valid_inputs("AUD-1", inputs)
+    out = _run_audit("AUD-1", inputs)
+    _assert_placement("AUD-1", out, inputs, {})
+
+
+def _check_billing_key() -> None:
+    # AUD-1 Law: "The provider is the claim's rendering_npi." Six claims rendered by 1900000028 (6 of 6 column-two
+    # lines with XS, as the seeded twin pattern) and each billed by a different fictional provider from
+    # providers.jsonl. Keyed by rendering_npi: one provider with six, all bypassed, so it fires with the six IDs as
+    # evidence (R-31). Keyed by billing_npi: six providers with one claim each, so nothing fires.
+    billing = ["1900000010", "1900000036", "1900000044", "1900000069", "1900000077", "1900000085"]
+    ids = _ids(391, 6)
+    inputs = [
+        _pair_claim(cid, SEEDED_NPI, ["XS"], billing_npi=bill)
+        for cid, bill in zip(ids, billing)
+    ]
+    _assert_valid_inputs("AUD-1", inputs)
+    out = _run_audit("AUD-1", inputs)
+    _assert_placement("AUD-1", out, inputs, {cid: [_saturation(ids)] for cid in ids})
+
+
 def _check_second_seeded_r25() -> None:
-    # R-25: provider 1900000051, five one-line claims that nothing denies, each carrying XS. Their codes are column two
-    # of pairs that are not active on their dates, and reading A counts them regardless.
+    # R-25: provider 1900000051, five one-line claims that nothing denies, each carrying XS. Their column-two codes
+    # are column two of pairs that are active on their DOS (ZZ221, ZZ300, ZZ141) or not active on their DOS (ZZ151,
+    # ZZ131). The point of R-25 is that pair dates are ignored, so all five count.
     # Fixture shapes: ZZ221 2025-11-27, ZZ151 2026-01-16, ZZ300 2026-01-20, ZZ131 2026-10-02, ZZ141 2026-10-21.
     # R-28: 5 of 5 fires.
     specs = [
@@ -386,6 +428,8 @@ def test_aud1_seeded_fires_twin_does_not() -> None:
     # AUD-1 Law: each audit rule reads only contract fields of the adjudicated records, plus ptp_pairs.csv and
     # bypass_modifiers.csv (R-26). No rule may read data/fixtures/labels.jsonl.
     _check_seeded_and_twin()
+    _check_bypass_on_column_one()
+    _check_billing_key()
     _check_second_seeded_r25()
     _check_denominator_and_threshold()
     _check_units_twins()
