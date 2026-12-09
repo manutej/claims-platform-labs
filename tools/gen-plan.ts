@@ -100,7 +100,7 @@ function feeSchedule(): string {
 
 const REASONS: [string, string, string, string][] = [
   ["INTK", "INTK-001", "Provider identifier fails its check", "INT-1"],
-  ["INTK", "INTK-002", "Duplicate of an earlier claim", "INT-2"],
+  ["INTK", "INTK-002", "Duplicate of a claim with a lower ID", "INT-2"],
   ["INTK", "INTK-003", "Amount or procedure code not in the tables", "INT-3"],
   ["CODE", "CODE-010", "Diagnosis not valid on date of service", "COD-3"],
   ["CODE", "CODE-011", "Diagnosis sequence or repeat", "COD-4"],
