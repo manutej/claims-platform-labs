@@ -6,6 +6,9 @@ Sources (all US Government works, see data/LICENSES.md):
   * ICD-10-CM FY2026 and FY2027 "code descriptions in tabular order" zips (the order file
     carries the valid-for-billing flag).
   * HCPCS Level II, January 2027 alpha-numeric file.
+  * ICD-10-CM April 1, 2026 file (check only, not vendored): its billable set must equal FY2026's.
+  * Definitions of Medicare Code Editors v43.1 (age-conflict lists) -> data/mce/age_edits.tsv.
+  * CMS place-of-service code set page -> data/pos/pos.tsv.
 
 Commands (run from anywhere)::
 
@@ -21,6 +24,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
+import html
 import io
 import json
 import re
@@ -45,13 +49,24 @@ CMS_FILES: Final[str] = "https://www.cms.gov/files/zip/"
 class Source:
     name: str
     url: str
+    kind: str = "zip"  # "zip" or "html"
+    check_only: bool = False  # downloaded and checked, never vendored
 
 
 SOURCES: Final[tuple[Source, ...]] = (
     Source("icd10cm-fy2026", CMS_FILES + "2026-code-descriptions-tabular-order.zip"),
     Source("icd10cm-fy2027", CMS_FILES + "2027-code-descriptions-tabular-order.zip"),
     Source("hcpcs-2027-jan", CMS_FILES + "january-2027-alpha-numeric-hcpcs-file.zip"),
+    Source("icd10cm-2026-april", CMS_FILES + "april-1-2026-code-descriptions-tabular-order.zip", check_only=True),
+    Source("mce-v43-1", CMS_FILES + "definition-medicare-code-edits-v43-1.zip"),
+    Source(
+        "pos-code-sets",
+        "https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets",
+        kind="html",
+    ),
 )
+SOURCE_BY_NAME: Final[dict[str, Source]] = {s.name: s for s in SOURCES}
+APRIL: Final[str] = "icd10cm-2026-april"
 
 # Output files, relative to the data directory.
 OUT_FY2026: Final[str] = "icd10cm/fy2026.tsv"
@@ -59,6 +74,18 @@ OUT_FY2027: Final[str] = "icd10cm/fy2027.tsv"
 OUT_DIFF: Final[str] = "icd10cm/fy2026-to-fy2027.tsv"
 OUT_HCPCS: Final[str] = "hcpcs/hcpcs2027-jan.tsv"
 OUTPUTS: Final[tuple[str, ...]] = (OUT_FY2026, OUT_FY2027, OUT_DIFF, OUT_HCPCS)
+OUT_RELEASES: Final[str] = "icd10cm/releases.json"
+OUT_AGE_EDITS: Final[str] = "mce/age_edits.tsv"
+OUT_POS: Final[str] = "pos/pos.tsv"
+# DATA.md section 2.3 outputs; pinned in SOURCES.json next to OUTPUTS.
+OUTPUTS_2_3: Final[tuple[str, ...]] = (OUT_RELEASES, OUT_AGE_EDITS, OUT_POS)
+OUTPUTS_ALL: Final[tuple[str, ...]] = OUTPUTS + OUTPUTS_2_3
+
+# DATA.md 2.3, row 1: releases are data (a third row needs no code change). Written verbatim from the spec row.
+RELEASES: Final[tuple[tuple[str, str, str], ...]] = (
+    ("icd10cm-fy2026", "2025-10-01", "fy2026.tsv"),
+    ("icd10cm-fy2027", "2026-10-01", "fy2027.tsv"),
+)
 
 # Header rows of these lengths are dropped to stay inside the size budget. They are fully derivable:
 # a dropped header is a proper prefix of at least one kept billable code.
@@ -92,15 +119,17 @@ def verify_sha256(path: Path, expected: str) -> None:
         raise ChecksumMismatch(f"{path.name}: sha256 {actual} != pinned {expected}")
 
 
-def download(url: str, attempts: int = 3) -> bytes:
+def download(url: str, kind: str = "zip", attempts: int = 3) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     last: Exception | None = None
     for attempt in range(1, attempts + 1):
         try:
             with urllib.request.urlopen(request, timeout=120) as response:  # noqa: S310 (https URLs above)
                 body: bytes = response.read()
-            if not body.startswith(b"PK"):
+            if kind == "zip" and not body.startswith(b"PK"):
                 raise FormatError(f"{url} did not return a zip file")
+            if kind == "html" and b"<table" not in body:
+                raise FormatError(f"{url} did not return a page with a table")
             return body
         except (urllib.error.URLError, TimeoutError, FormatError) as exc:
             last = exc
@@ -121,6 +150,11 @@ def write_json(path: Path, doc: dict[str, object]) -> None:
     path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def billable_digest(codes: set[str]) -> str:
+    """DATA.md 7.4(a): SHA-256 over the billable codes (no dot), sorted ascending, each followed by a line feed."""
+    return sha256_bytes("".join(f"{c}\n" for c in sorted(codes)).encode("utf-8"))
+
+
 def _entries(doc: dict[str, object]) -> dict[str, dict[str, object]]:
     raw = doc.get("sources", [])
     out: dict[str, dict[str, object]] = {}
@@ -129,6 +163,10 @@ def _entries(doc: dict[str, object]) -> dict[str, dict[str, object]]:
             if isinstance(item, dict):
                 out[str(item["name"])] = {str(k): v for k, v in item.items()}
     return out
+
+
+def _zip_name(source: Source) -> str:
+    return f"{source.name}.zip" if source.kind == "zip" else f"{source.name}.html"
 
 
 def fetch(cache: Path, data_dir: Path = DATA_DIR, update: bool = False, today: str | None = None) -> None:
@@ -142,10 +180,10 @@ def fetch(cache: Path, data_dir: Path = DATA_DIR, update: bool = False, today: s
     pinned = _entries(doc)
     stamp = today or datetime.date.today().isoformat()
     for source in SOURCES:
-        target = cache / f"{source.name}.zip"
+        target = cache / _zip_name(source)
         entry = pinned.get(source.name)
         if not target.exists():
-            target.write_bytes(download(source.url))
+            target.write_bytes(download(source.url, source.kind))
         digest = sha256_file(target)
         if entry is not None and entry["sha256"] != digest:
             if not update:
@@ -162,6 +200,13 @@ def fetch(cache: Path, data_dir: Path = DATA_DIR, update: bool = False, today: s
                 "bytes": target.stat().st_size,
                 "sha256": digest,
             }
+            if source.check_only:
+                pinned[source.name]["check_only"] = True
+        if source.name == APRIL:
+            # DATA.md 7.4: the two billable fields come only from a zip this code has parsed.
+            april = {r.code for r in icd_rows_from_zip(target.read_bytes(), 2026) if r.billable}
+            pinned[source.name]["billable_count"] = len(april)
+            pinned[source.name]["billable_sha256"] = billable_digest(april)
     doc["schema"] = 1
     doc["sources"] = [pinned[s.name] for s in SOURCES]
     write_json(data_dir / SOURCES_JSON, doc)
@@ -201,14 +246,14 @@ def parse_icd_order_line(line: str) -> IcdRow:
     return IcdRow(code, flag == "1", short, long)
 
 
-def _zip_member(blob: bytes, pattern: str) -> str:
+def _zip_member(blob: bytes, pattern: str, encoding: str = "utf-8") -> str:
     """Read the single zip member whose name matches ``pattern`` (never extracts to disk)."""
     with zipfile.ZipFile(io.BytesIO(blob)) as archive:
         names = [n for n in archive.namelist() if re.search(pattern, n)]
         if len(names) != 1:
             raise FormatError(f"expected one member matching {pattern!r}, found {names}")
         raw = archive.read(names[0])
-    return raw.decode("utf-8")
+    return raw.decode(encoding)
 
 
 def icd_rows_from_zip(blob: bytes, year: int) -> list[IcdRow]:
@@ -325,21 +370,111 @@ def render_hcpcs_tsv(rows: list[HcpcsRow]) -> str:
 
 
 # --------------------------------------------------------------------------------------
+# Medicare Code Editor age-conflict lists, place-of-service codes, releases
+# --------------------------------------------------------------------------------------
+
+AGE_HEADINGS: Final[tuple[tuple[str, str], ...]] = (
+    ("newborn", "A. Perinatal/Newborn diagnoses"),
+    ("pediatric", "B. Pediatric diagnoses"),
+    ("maternity", "C. Maternity diagnoses"),
+    ("adult", "D. Adult diagnoses"),
+)
+AGE_CODE_ROW: Final[re.Pattern[str]] = re.compile(r"[A-Z][0-9A-Z]{2,6}\t.+")
+
+
+def age_edit_rows_from_zip(blob: bytes) -> list[tuple[str, str]]:
+    """The four ICD-10-CM age-conflict lists (section 4 of the MCE definitions), as (list, code) pairs.
+
+    Each list is introduced by a heading line and runs over tab-separated ``code<TAB>description`` rows
+    until the first line that is neither blank nor such a row. The text member is Windows-1252.
+    """
+    text = _zip_member(blob, r"Definitions of Medicare Code Edits_v_\d+_\d+\.txt$", "cp1252")
+    lines = text.splitlines()
+    rows: list[tuple[str, str]] = []
+    for name, heading in AGE_HEADINGS:
+        starts = [i for i, ln in enumerate(lines) if ln.startswith(heading) and not re.search(r"\t\d+$", ln)]
+        if len(starts) != 1:
+            raise FormatError(f"expected one heading {heading!r}, found {len(starts)}")
+        codes: list[str] = []
+        for ln in lines[starts[0] + 1 :]:
+            if not ln.strip():
+                continue
+            if not AGE_CODE_ROW.fullmatch(ln):
+                break
+            codes.append(ln.split("\t", 1)[0])
+        if not codes or len(codes) != len(set(codes)):
+            raise FormatError(f"age list {name} is empty or repeats a code")
+        rows += [(name, c) for c in codes]
+    return rows
+
+
+def render_age_edits_tsv(rows: list[tuple[str, str]]) -> str:
+    return "\n".join(["list\tcode"] + [f"{a}\t{b}" for a, b in rows]) + "\n"
+
+
+POS_ROW: Final[re.Pattern[str]] = re.compile(r"<tr[^>]*><th[^>]*>([^<]*)</th><td>(.*?)</td><td>", re.S)
+
+
+def pos_rows_from_html(page: bytes) -> list[tuple[str, str]]:
+    """Assigned two-digit place-of-service codes and names. Unassigned ranges and codes are left out."""
+    text = page.decode("utf-8")
+    rows: list[tuple[str, str]] = []
+    for code, cell in POS_ROW.findall(text):
+        code = code.strip()
+        name = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", cell)).replace("\xa0", " ")).strip()
+        name = name.rstrip("*").strip()
+        if not re.fullmatch(r"[0-9]{2}", code) or name == "Unassigned":
+            continue
+        if not name or "\t" in name:
+            raise FormatError(f"bad place-of-service name for {code}: {name!r}")
+        rows.append((code, name))
+    codes = [c for c, _ in rows]
+    if not rows or len(codes) != len(set(codes)):
+        raise FormatError("place-of-service page is empty or repeats a code")
+    return rows
+
+
+def render_pos_tsv(rows: list[tuple[str, str]]) -> str:
+    return "\n".join(["code\tname"] + [f"{a}\t{b}" for a, b in rows]) + "\n"
+
+
+def render_releases_json() -> str:
+    doc = [{"id": i, "effective": e, "file": f} for i, e, f in RELEASES]
+    return json.dumps(doc, indent=2, sort_keys=True) + "\n"
+
+
+# --------------------------------------------------------------------------------------
 # Build and verify
 # --------------------------------------------------------------------------------------
 
 
 def build(cache: Path, out: Path) -> dict[str, str]:
-    """Normalise the cached zips into ``out``; return ``{relative path: text}`` as written."""
-    blobs = {s.name: (cache / f"{s.name}.zip").read_bytes() for s in SOURCES}
-    icd26 = icd_rows_from_zip(blobs["icd10cm-fy2026"], 2026)
-    icd27 = icd_rows_from_zip(blobs["icd10cm-fy2027"], 2027)
-    hcpcs = hcpcs_rows_from_zip(blobs["hcpcs-2027-jan"])
+    """Normalise the cached downloads into ``out``; return ``{relative path: text}`` as written."""
+
+    def blob(name: str) -> bytes:
+        return (cache / _zip_name(SOURCE_BY_NAME[name])).read_bytes()
+
+    icd26 = icd_rows_from_zip(blob("icd10cm-fy2026"), 2026)
+    icd27 = icd_rows_from_zip(blob("icd10cm-fy2027"), 2027)
+    hcpcs = hcpcs_rows_from_zip(blob("hcpcs-2027-jan"))
+    # DATA.md 2.3: the April 2026 file adds and removes no billable code against October 2025.
+    october = {r.code for r in icd26 if r.billable}
+    april = {r.code for r in icd_rows_from_zip(blob(APRIL), 2026) if r.billable}
+    if april != october:
+        raise FormatError(f"April 2026 billable set differs from FY2026: +{len(april - october)} -{len(october - april)}")
+    age_edits = age_edit_rows_from_zip(blob("mce-v43-1"))
+    known = {r.code for r in icd26} | {r.code for r in icd27}
+    unknown = sorted({c for _, c in age_edits} - known)
+    if unknown:
+        raise FormatError(f"age-edit codes absent from FY2026 and FY2027: {unknown[:10]}")
     texts = {
         OUT_FY2026: render_icd_tsv(icd26),
         OUT_FY2027: render_icd_tsv(icd27),
         OUT_DIFF: render_diff_tsv(icd_diff(icd26, icd27)),
         OUT_HCPCS: render_hcpcs_tsv(hcpcs),
+        OUT_RELEASES: render_releases_json(),
+        OUT_AGE_EDITS: render_age_edits_tsv(age_edits),
+        OUT_POS: render_pos_tsv(pos_rows_from_html(blob("pos-code-sets"))),
     }
     for rel, text in texts.items():
         target = out / rel
@@ -348,15 +483,23 @@ def build(cache: Path, out: Path) -> dict[str, str]:
     return texts
 
 
+def _row_count(path: Path) -> int:
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".json":
+        loaded: object = json.loads(text)
+        return len(loaded) if isinstance(loaded, list) else 1
+    return text.count("\n") - 1
+
+
 def pin_outputs(data_dir: Path) -> None:
     doc = read_json(data_dir / SOURCES_JSON)
     doc["outputs"] = {
         rel: {
             "bytes": (data_dir / rel).stat().st_size,
-            "rows": (data_dir / rel).read_text(encoding="utf-8").count("\n") - 1,
+            "rows": _row_count(data_dir / rel),
             "sha256": sha256_file(data_dir / rel),
         }
-        for rel in OUTPUTS
+        for rel in OUTPUTS_ALL
     }
     write_json(data_dir / SOURCES_JSON, doc)
 
@@ -371,19 +514,27 @@ def verify(cache: Path, data_dir: Path = DATA_DIR) -> list[str]:
         if entry is None or entry.get("url") != source.url:
             problems.append(f"{source.name}: not pinned in {SOURCES_JSON}")
             continue
-        zipped = cache / f"{source.name}.zip"
+        zipped = cache / _zip_name(source)
         if zipped.exists() and sha256_file(zipped) != entry["sha256"]:
-            problems.append(f"{source.name}: cached zip does not match the pinned sha256")
+            problems.append(f"{source.name}: cached download does not match the pinned sha256")
     outputs = doc.get("outputs", {})
     if not isinstance(outputs, dict):
         outputs = {}
-    for rel in OUTPUTS:
+    for rel in OUTPUTS_ALL:
         meta = outputs.get(rel)
         path = data_dir / rel
         if not isinstance(meta, dict) or not path.exists():
             problems.append(f"{rel}: missing or not pinned")
         elif sha256_file(path) != meta.get("sha256"):
             problems.append(f"{rel}: sha256 differs from the pinned value")
+    april_pin = pinned.get(APRIL)
+    october = {
+        line.split("\t")[0]
+        for line in (data_dir / OUT_FY2026).read_text(encoding="utf-8").splitlines()[1:]
+        if line.split("\t")[2] == "1"
+    }
+    if april_pin is None or april_pin.get("billable_sha256") != billable_digest(october):
+        problems.append(f"{APRIL}: recorded billable digest differs from fy2026.tsv")
     return problems
 
 
@@ -401,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
             texts = build(args.cache, DATA_DIR)
             pin_outputs(DATA_DIR)
             for rel, text in texts.items():
-                print(f"wrote {rel}: {text.count(chr(10)) - 1} rows")
+                print(f"wrote {rel}: {_row_count(DATA_DIR / rel)} rows")
         else:
             problems = verify(args.cache)
             for p in problems:

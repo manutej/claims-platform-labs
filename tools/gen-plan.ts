@@ -113,6 +113,11 @@ const DOBS: string[] = [
   "1958-04-19", "1987-06-06", "2001-10-31", "1973-01-27", "1993-07-23", "1960-03-08", "1980-09-02", "2007-12-20",
 ];
 
+// DATA.md section 3 and 7.8: exactly 2 QF-STANDARD members (adults, covered throughout the fixture period, alive,
+// still enrolled) have met the 100000 out-of-network deductible, so the 3500 bps half-cent witness fits a small line.
+// The pattern below puts 100000 on QF-PLUS members only, so it is raised here for these two.
+const STANDARD_DEDUCTIBLE_MET = new Set([16, 19]);
+
 function members(): string {
   const rows = DOBS.map((dob, i) => {
     const born2025on = dob >= "2025-01-01";
@@ -124,7 +129,7 @@ function members(): string {
       coverage_start: born2025on ? dob : i % 7 === 6 ? "2026-01-01" : "2025-01-01",
       coverage_end: i === 15 ? "2026-05-31" : null,
       date_of_death: i === 12 ? "2026-03-15" : null,
-      deductible_met_cents: [0, 10000, 25000, 50000, 0, 100000][i % 6]!,
+      deductible_met_cents: STANDARD_DEDUCTIBLE_MET.has(i) ? 100000 : [0, 10000, 25000, 50000, 0, 100000][i % 6]!,
     };
   });
   return jsonl(rows);

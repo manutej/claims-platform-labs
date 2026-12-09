@@ -1,0 +1,12 @@
+[
+  {
+    "effective": "2025-10-01",
+    "file": "fy2026.tsv",
+    "id": "icd10cm-fy2026"
+  },
+  {
+    "effective": "2026-10-01",
+    "file": "fy2027.tsv",
+    "id": "icd10cm-fy2027"
+  }
+]

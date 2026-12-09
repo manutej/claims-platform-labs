@@ -1,7 +1,7 @@
 # Licences and provenance of the vendored reference data
 
-Everything under `data/icd10cm/` and `data/hcpcs/` is derived from three files that the US Centers for Medicare &
-Medicaid Services (CMS) publishes. The exact URLs, the retrieval date and the sha256 of each download are pinned in
+Everything under `data/icd10cm/`, `data/hcpcs/`, `data/mce/` and `data/pos/` is derived from six files that the US
+Centers for Medicare & Medicaid Services (CMS) publishes. The exact URLs, the retrieval date and the sha256 of each download are pinned in
 `SOURCES.json`; the sha256 of each generated table is pinned there too.
 
 | Source name | URL (CMS) | Generated file |
@@ -10,6 +10,10 @@ Medicaid Services (CMS) publishes. The exact URLs, the retrieval date and the sh
 | `icd10cm-fy2027` | https://www.cms.gov/files/zip/2027-code-descriptions-tabular-order.zip | `icd10cm/fy2027.tsv` |
 | both ICD files | (derived) | `icd10cm/fy2026-to-fy2027.tsv` |
 | `hcpcs-2027-jan` | https://www.cms.gov/files/zip/january-2027-alpha-numeric-hcpcs-file.zip | `hcpcs/hcpcs2027-jan.tsv` |
+| `icd10cm-2026-april` (check only, not vendored) | https://www.cms.gov/files/zip/april-1-2026-code-descriptions-tabular-order.zip | none; its billable set is compared with `fy2026.tsv` and recorded as `billable_count` and `billable_sha256` in `SOURCES.json` |
+| `mce-v43-1` | https://www.cms.gov/files/zip/definition-medicare-code-edits-v43-1.zip | `mce/age_edits.tsv` (the four age-conflict code lists only; no descriptions) |
+| `pos-code-sets` | https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets | `pos/pos.tsv` (assigned two-digit codes and names; unassigned ranges left out) |
+| (hand-written data) | DATA.md section 2.3, row 1 | `icd10cm/releases.json` (the two release rows; a release is data) |
 
 ## Public-domain status
 
@@ -38,6 +42,11 @@ inside the downloaded zip):
 (https://www.cms.gov/medicare/coding-billing/healthcare-common-procedure-system/quarterly-update):
 
 > The official update of the HCPCS code system is available as a public use file below.
+
+**Medicare Code Editor and place of service.** Both are CMS publications, so section 105 applies in the same way. The
+code-editor definitions text carries an AHA notice for UB-04 information; we take only ICD-10-CM code strings (no
+descriptions, no UB-04 content) from its age-conflict lists. The place-of-service page is a CMS code set page; we keep
+the code and CMS's name for it, not the long description. Retrieved 2026-12-09; sha256 in `SOURCES.json`.
 
 ## What we excluded, and why
 

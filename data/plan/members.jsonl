@@ -14,10 +14,10 @@
 {"member_id":"ZZM000000014","dob":"1985-07-14","plan_id":"QF-STANDARD","coverage_start":"2026-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":10000}
 {"member_id":"ZZM000000015","dob":"1992-11-30","plan_id":"QF-PLUS","coverage_start":"2025-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":25000}
 {"member_id":"ZZM000000016","dob":"1979-03-21","plan_id":"QF-STANDARD","coverage_start":"2025-01-01","coverage_end":"2026-05-31","date_of_death":null,"deductible_met_cents":50000}
-{"member_id":"ZZM000000017","dob":"2003-05-05","plan_id":"QF-STANDARD","coverage_start":"2025-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":0}
+{"member_id":"ZZM000000017","dob":"2003-05-05","plan_id":"QF-STANDARD","coverage_start":"2025-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":100000}
 {"member_id":"ZZM000000018","dob":"1955-09-18","plan_id":"QF-PLUS","coverage_start":"2025-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":100000}
 {"member_id":"ZZM000000019","dob":"1969-12-12","plan_id":"QF-STANDARD","coverage_start":"2025-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":0}
-{"member_id":"ZZM000000020","dob":"1990-01-01","plan_id":"QF-STANDARD","coverage_start":"2025-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":10000}
+{"member_id":"ZZM000000020","dob":"1990-01-01","plan_id":"QF-STANDARD","coverage_start":"2025-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":100000}
 {"member_id":"ZZM000000021","dob":"2019-08-08","plan_id":"QF-PLUS","coverage_start":"2026-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":25000}
 {"member_id":"ZZM000000022","dob":"2014-04-04","plan_id":"QF-STANDARD","coverage_start":"2025-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":50000}
 {"member_id":"ZZM000000023","dob":"1975-06-16","plan_id":"QF-STANDARD","coverage_start":"2025-01-01","coverage_end":null,"date_of_death":null,"deductible_met_cents":0}
