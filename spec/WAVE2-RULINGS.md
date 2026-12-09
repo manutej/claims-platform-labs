@@ -454,3 +454,6 @@ Every lane re-runs its red command after these edits and updates its `RED-RUN.md
   is not an input-shape error (R-1) and must not stop the run. `normalize` returns the canonical text without
   raising; a code outside 3 to 7 characters is billable in no release, so the claim is refused with `COD-2`
   (reason `CODE-010`) and the run carries on.
+- **Adjudication ASK 8 (HttpMain arguments).** `HttpMain.main` follows R-1's exit codes like the stage CLIs: an
+  unknown flag or a flag with no value is a usage error, exit 2, with the flag named on stderr. One convention for
+  every entry point a learner runs.

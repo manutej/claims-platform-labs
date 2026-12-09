@@ -165,3 +165,37 @@ Files (six classes, as in ARCHITECTURE §6 plus the skeleton `Version`): `Adjudi
 `TimelyFiling` (ADJ-1), `Pricing` (ADJ-2, R-19, R-20), `Benefits` (ADJ-3, R-21, R-22), `Eligibility` (ADJ-4, R-23). Each law has its ID in the Javadoc of the method that enforces it.
 
 No ASK: no law conflicted with a test.
+
+## Verifier follow-up (ddaf0f0 verifier finding: wildcard bind not caught)
+
+### Loopback check (item 1)
+
+- `HttpMainSmokeTest` now asserts `server.getAddress().getAddress().isLoopbackAddress()` before the request, citing
+  ARCHITECTURE §4 ("binds only to loopback").
+- Planted fault: `HttpMain.java` line 17 changed from `InetAddress.getLoopbackAddress()` to `InetAddress.getByName("0.0.0.0")`.
+  Command `./mvnw -o -B -pl parts/adjudication -am verify -Dtest=HttpMainSmokeTest -Dsurefire.failIfNoSpecifiedTests=false`
+  gave `AssertionFailedError: ARCHITECTURE §4: HttpMain binds only to loopback, but the server is bound to /0.0.0.0
+  ==> expected: <true> but was: <false>`. The body check was never reached.
+- Reverted with `git checkout -- parts/adjudication/src/main/java/lab/claims/adjudication/HttpMain.java`; the file matches HEAD.
+- Green on the reverted product: `HttpMainSmokeTest` 1 run, 0 failures.
+
+### Trailing-argument check (item 2): not in R-1 scope, so no test
+
+- `HttpMain.main` loops `for (i = 0; i + 1 < args.length; i += 2)`, so an unpaired trailing argument is ignored without an
+  error, for example `--plan DIR extra`. An unknown flag exits 2.
+- R-1 names the exit codes for the five stage CLIs only (`EditsCli.main`, `AdjudicationCli.main`). `HttpMain` is a server
+  with flags from R-18, and R-18 gives no usage-error rule. So no test is added; the gap is ASK 8 below.
+
+### Spec edit
+
+- `spec/ARCHITECTURE.md` §4, HTTP paragraph: one sentence added, "It binds only to the loopback address, never a wildcard."
+
+### Counts
+
+- Full module `./mvnw -o -B -pl parts/adjudication -am verify -Dsurefire.failIfNoSpecifiedTests=false` at `758422b` with the
+  test change: contract-java 4 run, 0 failures; adjudication 11 run, 0 failures, 0 errors, 0 skipped.
+
+### ASK 8
+
+- Should `HttpMain.main` exit 2 on an unpaired trailing argument, as R-1 does for the stage CLIs? Owner to rule. Until then,
+  the behaviour is untested and the code silently ignores the argument.
