@@ -20,7 +20,7 @@ def test_no_cpt_and_no_cdt_content() -> None:
     _, rows = read_tsv(DATA / "hcpcs" / "hcpcs2027-jan.tsv")
     for code, short, *_ in rows:
         assert LEVEL2.fullmatch(code), code  # no five-digit CPT, no Category II/III (digit plus F/T/U), no D-series
-        assert "CPT" not in short.upper(), code
+        assert not re.search(r"\b\d{5}\b", short), code  # no CPT-shaped number in a descriptor ("cpt" as an abbreviation of "completed" is CMS text, not AMA content)
     assert len({r[0] for r in rows}) == len(rows)
 
 

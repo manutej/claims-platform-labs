@@ -1,0 +1,48 @@
+{
+  "outputs": {
+    "hcpcs/hcpcs2027-jan.tsv": {
+      "bytes": 497994,
+      "rows": 8929,
+      "sha256": "045bb6215eb17bd2805a540730a404c3f8c0faba4af530f2f7adb4d06c51df13"
+    },
+    "icd10cm/fy2026-to-fy2027.tsv": {
+      "bytes": 14217,
+      "rows": 224,
+      "sha256": "43fdc855a4fd55286e00544c5fb032a66a01d863405674cc4e015b8116dd5cb0"
+    },
+    "icd10cm/fy2026.tsv": {
+      "bytes": 6154550,
+      "rows": 90751,
+      "sha256": "1a3a4280615cd44a04633876cd613fbc14f24229e31c475728b4a20665f17f7b"
+    },
+    "icd10cm/fy2027.tsv": {
+      "bytes": 6167519,
+      "rows": 90951,
+      "sha256": "b935e711b6be227b0675fd9c9c9cccd007f676ee7dd9099d8cc42c9ebcc050b2"
+    }
+  },
+  "schema": 1,
+  "sources": [
+    {
+      "bytes": 2204985,
+      "name": "icd10cm-fy2026",
+      "retrieved": "2026-12-09",
+      "sha256": "55a9124a27ca78a4a5c41e1101eda064ec2e08d105ff9e78d1fbd1a83298ef11",
+      "url": "https://www.cms.gov/files/zip/2026-code-descriptions-tabular-order.zip"
+    },
+    {
+      "bytes": 2208022,
+      "name": "icd10cm-fy2027",
+      "retrieved": "2026-12-09",
+      "sha256": "91c6c9d1117764ce72375a0f3a5493b1725dafbc1ab283b55799076c9e194965",
+      "url": "https://www.cms.gov/files/zip/2027-code-descriptions-tabular-order.zip"
+    },
+    {
+      "bytes": 2579021,
+      "name": "hcpcs-2027-jan",
+      "retrieved": "2026-12-09",
+      "sha256": "3431c598c98c8a0821c15e1eb558f4db5dc6adbb9a4382e7a5d1e389bf2106dd",
+      "url": "https://www.cms.gov/files/zip/january-2027-alpha-numeric-hcpcs-file.zip"
+    }
+  ]
+}
