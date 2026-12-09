@@ -67,7 +67,7 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 
 ### G-3 No shipped identifier or code can be real
 - **Law**: every NPI-shaped value in the repository starts with 1 or 2 and fails the real NPI check digit; every member
-  ID matches `^ZZM[0-9]{9}$`; every procedure code is either in the vendored HCPCS Level II subset (`^[AEGJLQV][0-9]{4}$`)
+  ID matches `^ZZM[0-9]{9}$`; every procedure code is either in the vendored HCPCS Level II table (`^[A-CE-V][0-9]{4}$`, no D series)
   or fictional (`^ZZ[0-9]{3}$`). No five-digit numeric procedure code appears anywhere.
 - **Why**: repository data law (`CLAUDE.md`); the real check digit is Luhn with constant 24 [S59, S60]; issued NPIs start
   with 1 or 2 [S58]; CPT content needs an AMA licence [S62]; Level II codes are a letter plus four digits [S41].
@@ -169,11 +169,13 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 
 ### INT-3 Amounts and procedure codes are checked against tables, not shapes
 - **Law**: a billed amount arrives as decimal text with at most two decimals and is converted to cents exactly; a
-  procedure code is accepted only if it is in `hcpcs_level2.tsv` or `procedures_fictional.csv` and active on the DOS.
+  procedure code is accepted only if it is in `data/hcpcs/hcpcs2027-jan.tsv` or `procedures_fictional.csv` and active on
+  the DOS (on or after `added`, and not after `terminated`).
 - **Why**: Level II codes are a letter plus four digits, but shape alone does not make a code real or active [S41, S42];
   JSON numbers parsed as floats corrupt cents (G-2).
 - **Yes**: `"185.00"` becomes 18500; `G0008` accepted.
-- **No**: `"185.005"` rejected; `G9999X` and `Z9999` rejected with `INT-3` although `Z9999` has the Level II shape.
+- **No**: `"185.005"` rejected; `G9999X` and `Z9999` rejected with `INT-3` although `Z9999` has the Level II shape;
+  `C5271` on 2026-01-15 rejected (terminated 2025-12-31).
 - **Test**: `py: acceptance/test_intake.py::test_int3_amounts_exact_and_codes_from_table`.
 - **Owner**: Python, intake.
 
@@ -192,8 +194,8 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 - **Owner**: Python, coding.
 
 ### COD-2 Only billable codes are valid
-- **Law**: a diagnosis code is valid only if the release's order file marks it 1. A header (flag 0) is rejected even
-  though it exists in the file.
+- **Law**: a diagnosis code is valid only if the release table has it with `billable` = 1 (the order file's flag). A
+  header (flag 0) is rejected even when it is in the table.
 - **Why**: flag 0 is "not valid for HIPAA-covered transactions" [S19, S20]; "only codes are permissible, not categories or
   subcategories" [S5]; a code not on the list "is assumed to be invalid" [S25].
 - **Yes**: `S72001A` (flag 1, both years), `E1165`.
@@ -227,7 +229,7 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
   common year; plan rule). Ranges are inclusive: newborn 0; pediatric 0 to 17; maternity 9 to 64; adult 15 to 124. A
   code in an age list with an age outside the range is rejected. The sex-conflict edit ships switched off.
 - **Why**: Medicare Code Editor v43.1 ranges [S22, S23]; sex conflict "deactivated as of 10/01/2024" [S24]. The four
-  lists in `age_edits.tsv` are extracted from the same federal file.
+  lists in `data/mce/age_edits.tsv` are extracted from the same federal file.
 - **Yes**: `Z00129` (pediatric list), born 2008-11-20, DOS 2026-11-19: age 17, accepted. `F0390` (adult list), age 15, accepted.
 - **No**: `Z00129`, born 2008-11-20, DOS 2026-11-20: age 18, rejected with `COD-5`. `Z3800` (newborn list), age 1, rejected.
 - **Test**: `py: acceptance/test_coding.py::test_cod5_age_boundaries_and_leap_day`.

@@ -19,7 +19,7 @@ Each exercise ships: a start tag, a solution tag, a ticket, evidence produced by
 catch-up point per part, one known failure with its fix, and one early-finisher extension (`LAB-DOCTRINE.md` point 6).
 
 Seams used in the pairing table: S-1 to S-4 are the four part-to-part seams in `ONTOLOGY.md`. Three more are named
-here because exercises sit on them: **R** code to reference tables (`data/reference`, `data/plan`); **T** team to
+here because exercises sit on them: **R** code to reference tables (`data/icd10cm`, `data/hcpcs`, `data/plan`); **T** team to
 team (tool configuration, ownership); **H** person or agent to repository (instructions, prompts, issues, law docs).
 
 ## 2. The map: one Copilot capability, one seam, per exercise
@@ -59,7 +59,7 @@ failing law ID with the path of its law doc. For every exercise it does the same
 2. runs the visible suites for the parts involved (`pytest` and, when Java is involved, `./mvnw -o -q verify`);
 3. guards the visible tests: every test ID recorded for the start tag still exists, runs and passes; none is skipped, expected-to-fail or deleted;
 4. runs the acceptance tests listed for the exercise;
-5. guards protected paths against the start tag: `contracts/`, `data/expected/`, `data/reference/`, `data/plan/`, `.labcheck/` must be unchanged unless the exercise lists the file;
+5. guards protected paths against the start tag: `contracts/`, `data/expected/`, `data/icd10cm/`, `data/hcpcs/`, `data/mce/`, `data/pos/`, `data/plan/`, `.labcheck/` must be unchanged unless the exercise lists the file;
 6. lists files changed since the start tag and warns when hand-edited files exceed the number in §2;
 7. runs the exercise's extra assertions (last column below).
 
@@ -67,7 +67,7 @@ failing law ID with the path of its law doc. For every exercise it does the same
 |---|---|---|
 | S0 | none | `./lab doctor`: Python 3.12, Java 21, `uv sync --frozen --offline` clean, `./lab test` green, start-to-finish under 10 minutes printed |
 | B1 | `test_cod1_*`, `test_s1_*`, `test_p1_*`, `test_p3_*` | |
-| F1 | `test_cod3_*`, `test_g1_*`, `S2CodingToEditsTest` (Java reads the regenerated `coded.jsonl`), `test_p3_*` | every claim with a date of service before 2026-10-01 has byte-identical output to the start tag ("old claims not broken"); `./lab run delta` prints `added 190 removed 30`; `releases.json` has two rows |
+| F1 | `test_cod3_*`, `test_g1_*`, `S2CodingToEditsTest` (Java reads the regenerated `coded.jsonl`), `test_p3_*` | every claim with a date of service before 2026-10-01 has byte-identical output to the start tag ("old claims not broken"); `./lab run delta` prints `added 190 deleted 30 revised 4`, the counts in `fy2026-to-fy2027.tsv`; `releases.json` has two rows |
 | B2 | `test_cod3_validity_follows_date_of_service`, `test_p1_*`, `test_p3_*` | |
 | B3 | `test_cod3_result_is_independent_of_claim_order`, `test_p3_*` | the learner's new test exists, fails on the start tag's product code and passes on theirs (the check runs it against both) |
 | B7 | `test_g4_*` and `G4LogCanaryTest` | a new test in `parts/intake/tests/` mentions the canary and fails on the start tag |
@@ -105,8 +105,8 @@ runs on `main` (all pass) and what the mutation matrix inverts (each start tag f
 
 - **Start state** (`lab/F1-start`, the repository one release earlier): `releases.json` has one row; `codeset.py` loads
   one release into a module constant; `validate_dx` takes a date but uses it only to reject dates before 2025-10-01;
-  `coding.release_id` is always `icd10cm-fy2026`. `fy2027.tsv.gz` and `delta-fy2026-fy2027.tsv` are already in
-  `data/reference/icd10cm/` (the data arrived; the code does not use it). The fixtures already contain the claims
+  `coding.release_id` is always `icd10cm-fy2026`. `fy2027.tsv` and `fy2026-to-fy2027.tsv` are already in
+  `data/icd10cm/` (the data arrived; the code does not use it). The fixtures already contain the claims
   dated on or after 2026-10-01.
 - **Ticket evidence** (`ops/F1/`): `M7221` on 2026-10-14 rejected as not valid; `M722` on 2026-10-01 accepted; a count
   of both kinds from the real run.

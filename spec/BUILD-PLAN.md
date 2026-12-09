@@ -17,8 +17,9 @@ Rules that bind every cell: a check never seen failing does not count; no check 
 get green; when a law and its example disagree the cell writes `ASK` and stops; no cell reads `MUTATIONS.md` except
 the wave 4 cells; the person or agent who wrote code never reviews it.
 
-**Typed verification.** Build-side tools are TypeScript run with bun (`tools/*.ts`: `fetch-reference`, `gen-fixtures`,
-`budget`, `offline`, `scaffold`, `mutation-matrix`, `make-labcheck`). Acceptance tests are pytest and JUnit because
+**Typed verification.** Build-side tools are TypeScript run with bun (`tools/*.ts`: `gen-fixtures`, `budget`,
+`offline`, `scaffold`, `mutation-matrix`, `make-labcheck`). One exception already exists and is kept: the data fetcher
+`data/fetch/fetch_cms.py` is typed Python (clean under `mypy --strict`). Acceptance tests are pytest and JUnit because
 they test Python and Java products and ship inside the learner repository; the Python ones pass `mypy --strict`.
 
 **Complexity gate in every cell.** Green fails its own cell if the part exceeds its line cap, adds a runtime
@@ -49,7 +50,8 @@ W0 skeleton ─▶ W1 contracts + data ─▶ W2 parts (5 lanes in parallel) ─
 | Cell | Laws | Red writes | Green builds | Acceptance beyond the cell rules |
 |---|---|---|---|---|
 | 1.1 | CON-1, CON-2, CON-3 | `acceptance/test_contract.py`, `Con1RoundTripTest`, `Con2CanonicalFormTest`, `Con3AppendOnlyTest` against hand-written examples | 8 schemas, about 16 examples, `claims_contract`, `lab.claims.contract`, canonical JSON writers in both languages | the same example bytes come out of Python and Java; `FHIR-MAPPING.md` lists every input field |
-| 1.2 | (data) | invariants in `DATA.md` §2 as bun tests | `tools/fetch-reference.ts`, `SOURCES.lock.json`, the vendored tables | hashes equal the first-fetch values in `DATA.md`; 98,186 and 98,403 rows; 190 added, 30 removed; second run from an empty cache is byte-identical |
+| 1.2a | (data) | **done 2026-12-09 by the data thread**: `tests/data/` (21 tests) | `data/fetch/fetch_cms.py`, `SOURCES.json`, the ICD-10-CM and HCPCS tables | recorded in `data/VERIFIED.md`; a fresh verifier re-runs it from a clean clone before wave 2 starts |
+| 1.2b | (data) | tests for the invariants in `DATA.md` §2.3 | `releases.json`, the April 2026 equality check, `data/mce/age_edits.tsv`, `data/pos/pos.tsv` | each invariant seen red then green; rebuild byte-identical |
 | 1.3 | G-3 | `test_g3_no_shipped_identifier_is_real` | `fictionalNpi`, member and claim ID generators, the 11 plan tables of `DATA.md` §3 | a planted real-valid NPI and a planted five-digit code each turn the test red |
 | 1.4 | (data) | a bun test per row of the two fixture tables in `DATA.md` §4 (counts and required cases) | `tools/gen-fixtures.ts`, `claims.jsonl` (236), `labels.jsonl`, `appeals.jsonl` (12) | deterministic from the seed; every input validates against the intake input shape |
 | 1.5 | (review) | none | adversarial data review, round 1 (`DATA.md` §6 items 1, 4, 5, 6), by a cell that built none of it | findings fixed or accepted by the owner |
@@ -132,14 +134,14 @@ cell for one law taken as 30 to 45 minutes of agent time.
 | Wave | Cells | Agent hours (sum) | Wall-clock with lanes in parallel | Person hours |
 |---|---:|---:|---:|---:|
 | 0 skeleton | 5 | 4 | 3 | 0.5 (class machine image, question 1) |
-| 1 contracts and data | 5 | 9 | 5 | 1.5 (data review sign-off, plan name) |
+| 1 contracts and data | 6 (one done) | 8 | 5 | 1.5 (data review sign-off, plan name) |
 | 2 parts | 19 | 14 | 4 | 0 |
 | 3 seams and pipeline | 8 | 6 | 3 | 0.5 |
 | 4 history and mutations | 16 | 10 | 4 | 0.5 |
 | 5 scaffolding, appeals, standards | 6 | 8 | 4 | 0.5 (question 2) |
 | 6 documents | 4 | 8 | 4 | 1 |
 | 7 learner runs | 4 | 12 | 6 | 3 (the class-machine run) |
-| **Total** | **67** | **about 71** | **about 33** | **about 7.5** |
+| **Total** | **68** | **about 70** | **about 33** | **about 7.5** |
 
 The core-only cut (5 core hunts, F1, G1, X2; pool hunts and X1 deferred) removes 7 mutation cells, X1 and 8 learner
 runs: about 52 agent hours and 25 wall-clock hours. PT1021 runs on Monday 2026-12-14; the full build does not fit

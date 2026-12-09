@@ -1,6 +1,6 @@
 # Claims platform: architecture
 
-Status: design spec, 2026-12-09. Laws: `ONTOLOGY.md`. Data: `DATA.md`. Owner steers applied: polyglot Java 21 and
+Status: design spec dated 2026-12-09; the laws are in `ONTOLOGY.md` and the data in `DATA.md`. Owner steers applied: polyglot Java 21 and
 Python 3.12; core content, no storytelling; **Copilot-first, low complexity** (`planning/next-gen-labs/DECISIONS.md`).
 §9 is the binding complexity budget and §10 the Copilot-first design; both are checked by tests, not by reading.
 
@@ -84,7 +84,7 @@ Every part is a command-line filter over JSONL. HTTP is optional and thin.
 | Part | CLI (stdin JSONL to stdout JSONL; rejects to `--rejects`) |
 |---|---|
 | intake | `uv run claims-intake --profile fictional --rejects out/rejects.jsonl < data/fixtures/claims.jsonl > out/claim.jsonl` |
-| coding | `uv run claims-coding --reference data/reference --rejects out/rejects.jsonl < out/claim.jsonl > out/coded.jsonl` |
+| coding | `uv run claims-coding --reference data --rejects out/rejects.jsonl < out/claim.jsonl > out/coded.jsonl` |
 | edits | `java -jar parts/edits/target/edits.jar --tables data/plan --rejects out/rejects.jsonl < out/coded.jsonl > out/edited.jsonl` |
 | adjudication | `java -jar parts/adjudication/target/adjudication.jar --plan data/plan < out/edited.jsonl > out/adjudicated.jsonl` |
 | audit | `uv run claims-audit < out/adjudicated.jsonl > out/audited.jsonl` |
@@ -94,9 +94,9 @@ The `lab` script wraps them: `./lab run pipeline` runs all five in order into `o
 
 **HTTP layer (optional, two parts only).** `adjudication` ships `HttpMain` on the JDK's built-in
 `com.sun.net.httpserver` (no framework, at most 60 lines): `POST /v1/adjudicate` takes one edited-claim record and
-returns one adjudicated record by calling the same function as the CLI. `appeals` is specified with the same shape
-(`POST /v1/appeals`, Python standard library `http.server`) and is an early-finisher extension, not part of the
-done-check. No lab step requires a running server. A realistic framework (Spring Boot, FastAPI) is rejected on the
+returns one adjudicated record. It calls the function the CLI calls. The `appeals` spec has one endpoint of
+the same kind (`POST /v1/appeals`, Python standard library `http.server`); it is an early-finisher extension and
+the done-check ignores it. No lab step requires a running server. A realistic framework (Spring Boot, FastAPI) is rejected on the
 budget: each adds a dependency tree, a start-up time and a class of failure that teaches nothing about Copilot.
 
 **Offline rule.** `./lab setup` is the only step that uses the network. After it, `./lab` exports `UV_OFFLINE=1` and
@@ -136,10 +136,12 @@ claims-platform/
     edits/         pom.xml  src/main/java/lab/claims/edits/{EditsCli,PtpTable,PtpEdit,MueTable,MueEdit}.java   src/test/java/...
     adjudication/  pom.xml  src/main/java/lab/claims/adjudication/{AdjudicationCli,HttpMain,TimelyFiling,Pricing,Benefits,Eligibility}.java   src/test/java/...
   data/
-    reference/     vendored CMS-derived tables + SOURCES.lock.json     (DATA.md §2)
+    icd10cm/ hcpcs/ mce/ pos/   vendored CMS-derived tables, plain TSV; SOURCES.json LICENSES.md VERIFIED.md   (DATA.md §2; built)
+    fetch/fetch_cms.py          maintainer-only typed fetcher; learners never run it
     plan/          fictional tables: pairs, limits, fees, benefits, reason codes, members, providers
     fixtures/      claims.jsonl  appeals.jsonl  labels.jsonl
     expected/      pipeline.jsonl coded.jsonl adjudicated.jsonl readjudicated.jsonl counts.json control-totals.json
+  tests/data/      the data layer's own tests (21, built)
   tickets/         one markdown ticket per exercise (the fixture text a learner starts from)
   ops/             the evidence each ticket points at: log excerpts and reports produced by a real run
   .labcheck/       acceptance.tar (the acceptance tests) and baseline.json; hidden from search by .vscode/settings.json
@@ -154,7 +156,7 @@ claims-platform/
 ```
 
 Not in the learner repository: this `spec/` directory's `MUTATIONS.md` and `BUILD-PLAN.md`, the build team's
-TypeScript tools (`tools/*.ts`, run with bun), and the raw CMS downloads.
+TypeScript tools (`tools/*.ts`, run with bun), and the raw CMS downloads (`data/fetch/.cache/`, git-ignored).
 
 `.labcheck/` is out of sight, not secret. A learner or an agent who opens it sees the acceptance tests. That is
 acceptable: the same behaviour is stated in `docs/laws/`, and the check also verifies that the acceptance archive
@@ -167,7 +169,7 @@ Team handles are placeholders to be replaced when a real GitHub organisation is 
 | Path | Owner team | At the start tag |
 |---|---|---|
 | `parts/intake/` | `@claims-lab-org/team-intake` | present |
-| `parts/coding/`, `data/reference/` | `@claims-lab-org/team-coding` | present |
+| `parts/coding/`, `data/icd10cm/`, `data/hcpcs/`, `data/mce/`, `data/pos/` | `@claims-lab-org/team-coding` | present |
 | `parts/edits/` | `@claims-lab-org/team-edits` | present |
 | `parts/adjudication/`, `data/plan/` | `@claims-lab-org/team-adjudication` | present |
 | `parts/audit/` | `@claims-lab-org/team-audit` | **missing** |
@@ -253,7 +255,7 @@ what it needs in the repository: stated commands, stated laws, small files, fast
 
 | File | Purpose | State at start tags | Finished in | Docs |
 |---|---|---|---|---|
-| `AGENTS.md` | setup, test and check commands; layout; "cite a law ID in every change"; files agents must not edit (`contracts/`, `.labcheck/`, `data/expected/`) without being asked | **complete** (25 lines) | | 1.2.3.3, 1.4.10 |
+| `AGENTS.md` | setup, test and check commands; layout; "cite a law ID in every change"; files agents must not edit (`contracts/`, `.labcheck/`, `data/expected/`) without being asked; "search the 6 MB code tables with grep, do not open them whole" | **complete** (25 lines) | | 1.2.3.3, 1.4.10 |
 | `.github/copilot-instructions.md` | repository-wide instructions | **incomplete**: 8-line stub with a stale test command | X2 | 1.3.1.3.2.2, 2.48 |
 | `.github/instructions/coding.instructions.md` | `applyTo: "parts/coding/**"`; typing, law citations, reference data is read-only | **complete** | | 2.48, 1.4.10 |
 | `.github/instructions/contracts.instructions.md` | `applyTo: "contracts/**,libs/**"`; schema changes need examples and both languages | **complete** | | 2.48 |

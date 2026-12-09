@@ -95,10 +95,10 @@ Copilot features cite `corpus/INDEX.md` entry numbers.
 
 ### B4 A header code is accepted (D06, breaks COD-2)
 - **File and function**: `parts/coding/src/claims_coding/codeset.py`, `load_release(path) -> CodeSet`.
-- **Mutation**: `billable = frozenset(code for code, flag, _ in rows if flag == "1")` loses `if flag == "1"`.
+- **Mutation**: `billable = frozenset(row.code for row in rows if row.billable == "1")` loses the `if` clause.
   Commit: "codeset: simplify loader".
 - **Visible weak test**: `tests/test_codeset.py::test_loads_release` (asserts `E1165` and `S72001A` are present and
-  `ZZZ99` is not) and `::test_row_count` (98,186 rows).
+  `ZZZ99` is not) and `::test_row_count` (90,751 rows in `fy2026.tsv`).
 - **Hidden acceptance test**: `test_cod2_header_codes_are_not_billable` (`S72001`, `T360X1`, `A00`).
   Also red: `test_cod3_validity_follows_date_of_service` (`M722` is a header in FY2027), `test_p1_conservation`, `test_p3_replay_matches_golden`.
 - **Symptom**: `ops/B4/rejects-by-law.txt`: `coding COD-2 0`. Ticket (fixture text from a downstream partner): "<n>
