@@ -1,0 +1,13 @@
+diff --git a/parts/adjudication/src/main/java/lab/claims/adjudication/Benefits.java b/parts/adjudication/src/main/java/lab/claims/adjudication/Benefits.java
+index 634ce1d..b7625dc 100644
+--- a/parts/adjudication/src/main/java/lab/claims/adjudication/Benefits.java
++++ b/parts/adjudication/src/main/java/lab/claims/adjudication/Benefits.java
+@@ -65,7 +65,7 @@ record Benefits(Map<String, Row> rowsByPlanAndNetwork, Map<String, String> netwo
+         long remaining = Math.max(0, row.deductibleCents() - metCents) - usedByEarlierLines;
+         long deductible = Math.min(allowedCents, remaining);
+         long rest = allowedCents - deductible;
+-        long coinsurance = (long) (rest * (row.coinsuranceBps() / 10000.0));
++        long coinsurance = Math.round(rest * (row.coinsuranceBps() / 10000.0));
+         return new Share(deductible, coinsurance, rest - coinsurance);
+     }
+ 

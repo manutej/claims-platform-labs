@@ -1,0 +1,13 @@
+diff --git a/parts/edits/src/main/java/lab/claims/edits/MueTable.java b/parts/edits/src/main/java/lab/claims/edits/MueTable.java
+index 37fe2ae..b5c7177 100644
+--- a/parts/edits/src/main/java/lab/claims/edits/MueTable.java
++++ b/parts/edits/src/main/java/lab/claims/edits/MueTable.java
+@@ -30,7 +30,7 @@ public final class MueTable {
+      */
+     public OptionalInt limitFor(String code, LocalDate dos) {
+         Row row = rows.get(code);
+-        return row == null ? OptionalInt.empty() : OptionalInt.of(row.limit());
++        return row == null || row.limit() == 0 ? OptionalInt.empty() : OptionalInt.of(row.limit());
+     }
+ 
+     /** EDT-3: indicators 2 and 3 sum units over the claim's lines for the code and DOS; indicator 1 judges each line. */

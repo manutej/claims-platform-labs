@@ -1,0 +1,13 @@
+diff --git a/parts/adjudication/src/main/java/lab/claims/adjudication/TimelyFiling.java b/parts/adjudication/src/main/java/lab/claims/adjudication/TimelyFiling.java
+index 20cd74d..440d665 100644
+--- a/parts/adjudication/src/main/java/lab/claims/adjudication/TimelyFiling.java
++++ b/parts/adjudication/src/main/java/lab/claims/adjudication/TimelyFiling.java
+@@ -16,7 +16,7 @@ final class TimelyFiling {
+      */
+     static Optional<Denial> check(String dos, String receivedDate) {
+         LocalDate lastTimelyDay = LocalDate.parse(dos).plusYears(1);
+-        boolean late = LocalDate.parse(receivedDate).isAfter(lastTimelyDay);
++        boolean late = !LocalDate.parse(receivedDate).isBefore(lastTimelyDay);
+         return late ? Optional.of(new Denial("ADJ-1", "PLAN-129")) : Optional.empty();
+     }
+ }

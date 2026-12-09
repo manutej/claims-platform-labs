@@ -1,0 +1,18 @@
+diff --git a/parts/edits/src/main/java/lab/claims/edits/MueEdit.java b/parts/edits/src/main/java/lab/claims/edits/MueEdit.java
+index 79deae4..263e5e3 100644
+--- a/parts/edits/src/main/java/lab/claims/edits/MueEdit.java
++++ b/parts/edits/src/main/java/lab/claims/edits/MueEdit.java
+@@ -25,12 +25,6 @@ public final class MueEdit {
+ 
+     /** EDT-3: summed over every line of the claim with the same code and DOS (denied or not), else the line alone. */
+     static long unitsToJudge(Line line, List<Line> claim, MueTable table) {
+-        if (!table.sumsAcrossLines(line.procedure())) {
+-            return line.units();
+-        }
+-        return claim.stream()
+-                .filter(l -> l.procedure().equals(line.procedure()) && l.dos().equals(line.dos()))
+-                .mapToLong(Line::units)
+-                .sum();
++        return line.units();
+     }
+ }

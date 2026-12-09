@@ -1,0 +1,11 @@
+{
+  "id": "B8",
+  "title": "Paid on never-bypass pairs",
+  "minutes": 35,
+  "language": "java",
+  "plant": "start.patch",
+  "pytest": ["acceptance/test_pipeline.py::test_p2_control_totals"],
+  "maven": ["edits:Edt2ModifierTest", "edits:Edt1PtpTest", "adjudication:S3EditsToAdjudicationTest"],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/", "libs/", "parts/edits/src/test/", "parts/adjudication/src/test/"],
+  "max_files": 1
+}
