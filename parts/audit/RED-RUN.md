@@ -99,3 +99,20 @@ fails with the ruling's expected value, so each is reachable:
   These cases are red now only because the script is missing. Against a stub that flagged them they would fail.
 
 ASK: none raised. No ruling conflicts with a test or with the data.
+
+## Green run
+
+Red revision: `7cca4ff`. Built on HEAD `528d121` plus uncommitted product files (`parts/audit/pyproject.toml` with
+`[project.scripts] claims-audit`, `src/claims_audit/rules.py`, `src/claims_audit/cli.py`). Nothing committed.
+`git diff 7cca4ff -- acceptance parts/audit/tests tests contracts data spec` is empty.
+
+| Command | Collected | Passed | Failed |
+|---|---:|---:|---:|
+| `UV_OFFLINE=1 uv run --frozen pytest parts/audit acceptance/test_audit.py -q` | 4 | 4 | 0 |
+| `UV_OFFLINE=1 uv run --frozen pytest acceptance -q` | 19 | 19 | 0 |
+
+Static checks on `parts/audit/src`: `mypy --strict` clean (3 files), `ruff check` and `ruff format --check` clean.
+Budget (`bun tools/budget.ts`): `parts/audit 141 / 300`; function-length cap (40) not exceeded.
+
+Law to function: AUD-1 `bypass_saturation`, `units_ceiling` (R-25, R-27 to R-29, R-31); AUD-2 / R-30 `findings_for`;
+R-1 / R-26 `cli.main`, `_plan_column`. ASK: none; no law conflicts with a test.
