@@ -46,10 +46,8 @@ Target per lab: one language, at most 3 hand-edited files, one command, a done-c
 | G1 | 2 hand files plus an agent-written part; APL-1 to 3, S-4, CON-1; Python; github.com; three capabilities; 400-line cap, `mypy --strict`, tool-list inspection | building the custom agent; grading agent output on size and strict types | **Cut to one capability: review an agent-built service against its laws with a custom agent.** Everything is local and ships: the tag `lab/G1-p3-start` (the first agent build, merged as-is, two planted findings), the same change as `ops/G1/first-pr.diff`, and a recorded `ops/G1/law-keeper-run.md` for catch-up. `law-keeper` ships complete. Check: acceptance tests plus `ruff check`; the line cap is a printed warning. Building from the issue (local Agent, or the cloud agent where D6 allows) is the optional extension G1x and gates nothing |
 | X2 | 3 files; no law; 8 structural clauses including "no sentence appears in two files" | prose-like grading; typing the files by hand is faster than using Copilot | **Cut to one file, one mechanism, one language:** write the missing `python.instructions.md` (path-specific instructions), drafted by Copilot from `AGENTS.md`. The root file and the Java file ship correct. Four clauses (§4.1). Files by language, not by team (D5). B6 becomes the ungraded "before" probe |
 | X1 | 3 files plus tool-written changes; **Python and Java**; ruff, mypy, a Maven formatter, CODEOWNERS | two languages; the Maven offline-plugin risk (`BUILD-PLAN.md` risk 3); only part 4 uses an agent | **Split.** X1 becomes Python only: one root lint and type config, then a bounded agent task to clear intake's findings with behaviour unchanged. Java formatter half dropped. Instructor extra, not core. CODEOWNERS (three rows) is X2's early-finisher item |
-| B5 | 1 file; COD-5; Python | nothing | **Keep in pool** (debug and fix) |
-| B9 | 1 file; EDT-3; Java | nothing; 15 minutes | **Keep in pool** (inline chat) |
+| B5, B9, B12 | 1 file each; COD-5 (Python), EDT-3 (Java), ADJ-3 and G-2 (Java) | nothing | **Keep in pool**: debug and fix; inline chat; rejecting a green but wrong change |
 | B4, B6, B10, B11 | 1 to 2 files each | B4 repeats B3's test work; B6 grades nothing; B10 is G1's move in Java; B11 is B5 in Java | **Fold** B4 into B3, B6 into X2, B10 into G1; **park** B11 |
-| B12 | 1 file; ADJ-3, G-2; Java | nothing; best lesson on a green but wrong change | **Keep in pool** |
 
 Result: **7 core** (S0, B1, F1, B3, B8, G1, X2), **5 pool** (B2, B5, B7, B9, B12), **1 extra** (X1, Python only),
 **4 folded or parked** (B4, B6, B10, B11). All four families stay: greenfield G1; brownfield F1; cross-team standards
@@ -71,7 +69,6 @@ lab is "finish a new service an agent started", and building from a blank part i
 | 5 | `.github/instructions/data.instructions.md` | same | complete on every tag |
 | 6 | `.github/skills/explain-law/SKILL.md` | project skills live in `.github/skills/` (`VS/reference/agent-skills-reference.md:28`, `GH/reference/customization-cheat-sheet.md:24`); invoked as a slash command (`VS/reference/agent-skills-reference.md:66`, `corpus/vscode-docs/docs/chat/chat-overview.md:37`); work with cloud agent, code review, CLI and VS Code agent mode (`GH/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills.md:19`) | complete |
 | 7 | `.github/skills/law-test/SKILL.md` | same | complete |
-| 8 | `.github/skills/triage-ticket/SKILL.md` | same | incomplete (front matter only); B2 extension, as today |
 | 9 | `.github/agents/law-keeper.agent.md` | workspace custom agents live in `.github/agents` as `.agent.md` (`VS/reference/custom-agent-file-reference.md:41`); tool limits are applied by the harness (`VS/concepts/customization.md:74`) | complete (D8) |
 | 10 | `.github/workflows/copilot-setup-steps.yml` | cloud agent, Actions-run sessions only (`RE/cloud-agent/applies-only-on-actions.md:1`) | complete, Python and JDK |
 | 11 | `.github/ISSUE_TEMPLATE/appeals-service.md` | the issue for the optional G1x; an ideal issue has a problem description, acceptance criteria and file hints (`GH/responsible-use/agents.md:281`) | complete |
@@ -79,8 +76,8 @@ lab is "finish a new service an agent started", and building from a blank part i
 | 13 | `.github/prompts/explain-law.prompt.md` | Local harness only (finding 1) | optional, D1 |
 
 Cut from `ARCHITECTURE.md` §10.2: `coding`, `contracts`, `intake` and `audit` instruction files (replaced by 3 to 5),
-`add-law-test` and `triage-ticket` prompt files (replaced by 7 and 8), `bug-law.yml` and `feature-law.yml` issue
-forms (no lab uses them; tickets are files in `tickets/`). Net: 13 files instead of 16, and one mechanism per job.
+the `add-law-test` prompt file (replaced by 7), the unfinished `triage-ticket` prompt file (cut; an extension only), `bug-law.yml` and `feature-law.yml` issue
+forms (no lab uses them; tickets are files in `tickets/`). Net: 11 files plus one optional, instead of 16, and one mechanism per job. Number 8 is unused.
 
 Not shipped, and why: **chat modes** are the old name for custom agents ("rename them to `.agent.md`",
 `VS/reference/custom-agent-file-reference.md:60`), so there is nothing separate to ship. **Hooks** work in the editor (`chat.useHooks` controls hook execution "for Local and Copilot sessions",
@@ -130,7 +127,7 @@ The rules and commands are in `AGENTS.md` at the repository root.
 - Propose the smallest change: one function and one test.
 ```
 
-**3. `.github/instructions/python.instructions.md`**
+**3. `.github/instructions/python.instructions.md`** (patterns are comma-separated, `RE/custom-instructions-path.md:14`, and relative to the repository root, `VS/reference/custom-instructions-reference.md:107`)
 
 ```markdown
 ---
@@ -169,9 +166,6 @@ applyTo: "data/**,contracts/**"
 - A schema change needs an example in `contracts/examples/` and the round-trip test in both languages.
 ```
 
-Multiple patterns are comma-separated (`RE/custom-instructions-path.md:14`) and relative to the repository root
-(`VS/reference/custom-instructions-reference.md:107`).
-
 **6. `.github/skills/explain-law/SKILL.md`** (`name` must match the directory, `VS/reference/agent-skills-reference.md:63`)
 
 ```markdown
@@ -207,10 +201,6 @@ argument-hint: "[LAW-ID] [what the ticket observed]"
 4. Stop. Do not change product code, other tests, `data/` or `contracts/`.
 ```
 
-**8. `.github/skills/triage-ticket/SKILL.md`** (start state: front matter only; the finished body is three steps:
-read `tickets/<ID>.md` and its evidence file; name the suspected law with the quoted line that supports it; print the
-one-line reproduction command from the ticket. No edits.)
-
 **9. `.github/agents/law-keeper.agent.md`** (`description` is required, `GH/reference/custom-agents-configuration.md:25`;
 `read` and `search` are documented tool aliases, `:68`, `:70`; the same shape as the docs' own read-only reviewer,
 `VS/reference/custom-agent-file-reference.md:27`)
@@ -238,14 +228,12 @@ branch; a failing step does not stop the agent, it starts with whatever was inst
 name: "Copilot Setup Steps"
 on:
   workflow_dispatch:
-  push:
-    paths: [.github/workflows/copilot-setup-steps.yml]
+  push: { paths: [.github/workflows/copilot-setup-steps.yml] }
 jobs:
   copilot-setup-steps:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
+    permissions: { contents: read }
     steps:
       - uses: actions/checkout@<pin>
       - uses: astral-sh/setup-uv@<pin>
@@ -260,17 +248,9 @@ jobs:
 { "search.exclude": { ".labcheck/**": true, "data/icd10cm/*.tsv": true, "data/hcpcs/*.tsv": true, "out/**": true } }
 ```
 
-**13. `.github/prompts/explain-law.prompt.md`** (only if D1 keeps a Local-harness step; front matter and the
-`${input:...}` form are as in `GH/tutorials/customization-library/prompt-files/your-first-prompt-file.md:34-40`)
-
-```markdown
----
-agent: 'agent'
-description: 'Explain one law by its ID'
----
-Explain law ${input:lawId:Law ID, for example COD-3} by following the steps in
-[the explain-law skill](../skills/explain-law/SKILL.md). Do not edit files.
-```
+**13. `.github/prompts/explain-law.prompt.md`** (only if D1 keeps a Local-harness step): front matter `agent: 'agent'`
+and a `description`, then one line, `Explain law ${input:lawId:Law ID, for example COD-3}` with a link to the
+`explain-law` skill. Both forms are as in `GH/tutorials/customization-library/prompt-files/your-first-prompt-file.md:34-40`.
 
 ### 2.3 First-minute proof (a step in S0; every pass condition is something the learner sees, not a model answer)
 
@@ -288,10 +268,10 @@ you pick it. Every lab uses **Copilot**. No later guide mentions either word.
 
 If a pass condition is not met (a setup fault, never the learner's):
 
-- **Wrong prefix in the title.** The target cannot change after the first prompt. Open a new chat and do step 1 again.
-- **Skills or instructions not listed.** Run `./lab doctor`: it checks that the 12 files exist, that each skill's
-  `name` equals its folder name (a mismatch makes a skill silently fail to load, `VS/reference/agent-skills-reference.md:63`)
-  and that the editor's open folder is the repository root. Fix what it prints, reload the window, repeat step 2.
+- **Wrong prefix in the title.** The target is chosen before the first prompt. Open a new chat and do step 1 again.
+- **Skills or instructions not listed.** Run `./lab doctor`: it checks that the 11 files exist, and that each skill's
+  `name` equals its folder name (required, `VS/reference/agent-skills-reference.md:63`). Check that the editor has
+  the repository root open, not a subfolder. Fix what doctor prints, reload the window, repeat step 2.
 - **Still missing.** Carry on. Every skill step in every guide has a paste-text twin in the ticket (§4.1 item 7),
   so no lab blocks on a skill; tell the instructor so the image is fixed.
 
@@ -302,7 +282,6 @@ If a pass condition is not met (a setup fault, never the learner's):
 | A prompt file runs as `/explain-law` in the class's sessions (`LABS.md` B1, `ARCHITECTURE.md` §10.2) | supported for the deprecated Local harness only; "Other harnesses don't load prompt files" | skills carry the lab moves; D1 |
 | `.vscode/settings.json` hides `.labcheck/` from Copilot (`ARCHITECTURE.md` §6) | only "excludes files from text search and grep" (`VS/reference/workspace-context.md:87`); nothing says an agent cannot open the file | treat `.labcheck/` as readable; the check guards it instead |
 | A learner can "see which instruction files it lists as used" (`LABS.md` §5, X2 probes) | only "The response's **References** section, where available" | X2 is graded by `./lab check` only; probes are ungraded |
-| `agent: 'ask'` in prompt-file front matter | NO MATCH (only `agent: 'agent'` appears) | draft 13 uses `agent: 'agent'` |
 | The action names `astral-sh/setup-uv` and `actions/setup-java` and their versions | NO MATCH (the corpus is Copilot docs, not Actions docs) | pin at build; prove by running the workflow from the Actions tab (`...customize-the-agent-environment.md:104-106`) |
 | Setup steps also prepare cloud-sandbox sessions | contradicted: "It doesn't apply to sessions that run in a cloud sandbox" (`RE/cloud-agent/applies-only-on-actions.md:1`) | G1x cloud track must run on Actions, or D6 |
 | After the setup steps the cloud agent can run `./lab test` with no network (the old comment in file 10) | unverified: nothing in the corpus says so, and the cloud agent runs behind a firewall with an allowlist (`GH/concepts/security-governance-and-network-settings/about-cloud-sandboxes.md:98`) | comment removed; proved or refuted in the D6 dry run before G1x is offered |
@@ -322,7 +301,7 @@ not terminal commands (`VS/quickstart.md:213`).
 | B1 | `/explain-law COD-1`; Agent fixes `normalize.py`; Keep or Undo; `./lab check B1` | a skill as a reusable move | changes the validator that rejects the code, not the normaliser the law names; or edits a test or expected file (`LABS.md` §4) | `test_cod1_*` still red; protected-path guard names the file | read the 5-line diff against the quoted law |
 | F1 | `/plan` with the ticket (`VS/run/planning.md:33`); read the **Review Plan** card (`:75`); Agent implements; check | plan before a multi-file change | regenerates `data/expected/` to get green; branches on a hard-coded date instead of adding a registry row; changes old claims | guard: restore with `git checkout lab/F1-start -- data/expected`; the "claims before 2026-10-01 unchanged" assertion; `data.instructions.md` says releases are data | the plan names 3 files and none under `data/expected/`; `releases.json` has two rows |
 | B3 | `/law-test COD-3`; see it fail; Agent fixes; check | test first (`VS/guides/fix-a-bug-with-agents.md:159`) | changes product code before the test is red (then restore the checkpoint, `:155`); "fixes" order dependence by sorting input or clearing a cache, not by the cache key | the check runs the learner's test on the start tag (must fail) and on their tree (must pass); `test_cod3_result_is_independent_of_claim_order` | the new test's expected value comes from a law example |
-| B8 | Ask: "where is EDT-2 enforced and what calls it?" (`VS/guides/explore-a-codebase.md:38`); Agent fixes `PtpEdit.java`; `./lab check B8` | exploring unfamiliar code read-only, then a bounded edit | proposes Gradle (only if instructions are stale); over-fixes by ignoring every modifier | `Edt2ModifierTest` covers both directions; `test_p2_*` | say which pairs may be bypassed, in one sentence, from the law doc |
+| B8 | Ask: "where is EDT-2 enforced and what calls it?" (`VS/guides/explore-a-codebase.md:38`); Agent fixes `PtpEdit.java`; `./lab check B8` | exploring unfamiliar code read-only, then a bounded edit | over-fixes by ignoring every modifier | `Edt2ModifierTest` covers both directions; `test_p2_*` | say which pairs may be bypassed, in one sentence, from the law doc |
 | G1 | at `lab/G1-p3-start`, select `law-keeper` and attach `ops/G1/first-pr.diff`; read its table; Agent repairs the findings; `./lab check G1` | a custom agent reviewing agent-written code | the committed first build passes its own tests and still carries two planted review findings | `law-keeper` reports both (recorded in cell 5.4 and shipped as `ops/G1/law-keeper-run.md`, so a different answer on the day blocks nobody); `test_apl*`, `test_s4_*`; protected paths | one finding traced to its APL law and example |
 | X2 | ask in a Python file how to run its tests (ungraded "before"); Agent drafts `python.instructions.md` from `AGENTS.md`; ask again; check | path-specific instructions | an `applyTo` glob that matches nothing; copies a stale `pytest src/` line from old habits; repeats `AGENTS.md` wholesale | check prints the dead glob; clause "contains `./lab test`, no `pytest src/`" | the file appears under **Instructions** (§2.3 step 3) |
 | X1 (extra) | Agent, bounded: "clear ruff and mypy findings in `parts/intake`, behaviour unchanged" | a bounded, behaviour-preserving change | formats files outside scope; changes behaviour while "tidying" | `test_p3_*` names the first differing claim | diff touches only `parts/intake` and the root config |
@@ -344,8 +323,7 @@ the diff before keeping it.
    the function.
 2. **`docs/laws/INDEX.md`**, generated: law ID, law doc anchor, `path::function`, visible test, `./lab test <ID>`.
    This fixes the gap in `SIMPLICITY-REVIEW.md` §4: law docs today point at acceptance tests a learner cannot see.
-3. **One visible test file per law** (`parts/coding/tests/test_cod3.py`), so a new test has one obvious home and the
-   file count stays inside three.
+3. **One visible test file per law** (`parts/coding/tests/test_cod3.py`): a new test has one obvious home.
 4. **`./lab check <ID>` in three guards and at most eight printed lines.** (a) the law tests for this lab; (b)
    protected paths unchanged against the start tag; (c) at most one lab-specific assertion. Dropped: the archive
    hash, the test-ID inventory, the file-count warning (kept as one information line). X2's clauses become four:
@@ -359,14 +337,13 @@ the diff before keeping it.
    changed:  parts/coding/src/claims_coding/validate.py, parts/coding/tests/test_cod3.py
    next:     ./lab test COD-3
    ```
-5. **`./lab test <LAW-ID>`** runs one law's tests in seconds (pytest `-k`, or one JUnit class), so an agent's loop is
-   short. **`./lab test` runs Python by default; `--java` adds Maven.** `./lab doctor` requires a JDK only with `--java`.
-6. **`./lab lookup <code> <date>`** prints one row of the 6 MB tables, so no agent opens them (rule 4 of `AGENTS.md`).
+5. **`./lab test <LAW-ID>`** runs one law's tests in seconds; plain `./lab test` is Python, `--java` adds Maven, and
+   `./lab doctor` asks for a JDK only with `--java`.
+6. **`./lab lookup <code> <date>`** prints one row of the 6 MB tables, so no agent opens them.
 7. **Paste fixtures.** Each `tickets/<ID>.md` has the six agent-ready fields of `ARCHITECTURE.md` §10.1 rule 5 and
    ends with two blocks: one failing record as a single JSON line with its one-line reproduction command, and the
    exact prompts for the lab, numbered to match the guide (`LAB-DOCTRINE.md` point 3: every input ships as paste text).
-8. **The only incomplete scaffolding is `python.instructions.md`, missing on `lab/X2-start`** (and the `triage-ticket`
-   skill body, an extension). Nothing ships stale, so no earlier lab is steered wrong.
+8. **The only incomplete scaffolding is `python.instructions.md`, missing on `lab/X2-start`**. Nothing ships stale, so no earlier lab is steered wrong.
 
 ### 4.2 Build dependencies: none of these exists today
 
@@ -381,7 +358,7 @@ so `tools/scaffold.ts` should assert that, and a lab is not scheduled until its 
 | `docs/laws/*.md` and `docs/laws/INDEX.md` | absent; `INDEX.md` needs Wave 2's function names | W6, cell 6.1, pulled before W5 | S0, B1 (`explain-law`), B3, G1 (`law-keeper`) |
 | one visible test file per law | absent | W4, cell 4.1 | B3 (`law-test` writes there) |
 | ticket paste blocks and `ops/<ID>/` evidence | absent | W6, cell 6.2 | all; also the no-skill fallback of §2.3 |
-| the 12 files of §2.1; doctor's file checks | absent | W5, cells 5.1 and 5.2; doctor in 0.2 | all |
+| the 11 files of §2.1; doctor's file checks | absent | W5, cells 5.1 and 5.2; doctor in 0.2 | all |
 | `lab/G1-p3-start`, `ops/G1/first-pr.diff`, `ops/G1/law-keeper-run.md` | absent | W5, cells 5.3 and 5.4 | G1 |
 
 Unchanged by this design: product behaviour, the laws, the schemas, the data, the acceptance assertions, the defects.
@@ -397,8 +374,8 @@ Unchanged by this design: product behaviour, the laws, the schemas, the data, th
 | 5 | Visible tests one file per law; `INDEX.md` generation | cells 4.1 and 6.1 | No |
 | 6 | Skills replace prompt files; instruction files by language; `law-keeper` complete; two issue forms cut | `ARCHITECTURE.md` §10.2, `tools/scaffold.ts`, cells 5.1, 5.2, 5.4, 5.6 | No |
 | 7 | F1 check without the Java test; X1 without the Java formatter (removes `BUILD-PLAN.md` risk 3) | cells 0.3, 4.2, 5.5, 5.6 | No |
-| 9 | `LABS.md` text that still names prompt files or building the agent: §2 rows B1 (`explain-law` prompt file) and B3; §4 early-finisher "B2: finish `triage-ticket.prompt.md`"; §4 G1 "p1 finish the custom agent" and its tags `lab/G1-p2-start`, `lab/G1-p4-start`; §4 X2 parts and its extension; §7 "Scaffolding is part of the work" row | `LABS.md` (its owner), guides | No |
 | 8 | B4, B6, B10 folded; B11 parked | cells 4.6, 4.8, 4.12, 4.13 and their guides | No; four fewer mutation cells |
+| 9 | `LABS.md` text that still names prompt files or building the agent: §2 rows B1 (`explain-law` prompt file) and B3; §4 early-finisher "B2: finish `triage-ticket.prompt.md`"; §4 G1 "p1 finish the custom agent" and its tags `lab/G1-p2-start`, `lab/G1-p4-start`; §4 X2 parts and its extension; §7 "Scaffolding is part of the work" row | `LABS.md` (its owner), guides | No |
 
 ## 5. Decisions only the owner can make
 
