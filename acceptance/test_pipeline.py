@@ -474,6 +474,7 @@ def _money(run: Run) -> list[dict[str, Any]]:
 
 def _totals(rows: Iterable[dict[str, Any]]) -> dict[str, int]:
     keys = ("billed_cents", "paid_cents", "PLAN_cents", "MEMB_cents")
+    rows = list(rows)  # a generator would be spent after the first key (test-mechanics fix, wave 3)
     return {key: sum(row[key] for row in rows) for key in keys}
 
 
