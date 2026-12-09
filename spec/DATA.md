@@ -4,18 +4,22 @@ Status: design spec, 2026-12-09. Data law (`CLAUDE.md`, `LAB-DOCTRINE.md` point 
 no real organisations, identifiers that cannot be valid, realistic and consistent everywhere, adversarial review
 before shipping. Licence findings: `research/claims-domain-2026-12/FINDINGS.md` §1 and §2.
 
-Complexity steer applied: learners never fetch, generate or convert data. Everything they need is vendored and small.
-The fetch and generation tools are the build team's, written in TypeScript and run with bun (no Python or Java
-helper), and they do not ship in the learner repository.
+Complexity steer applied: learners never fetch, generate or convert data. Everything they need is vendored as plain
+text that a person, `grep` and Copilot can all read.
+
+**State on 2026-12-09.** The reference-data layer in §2 is already built and committed by a parallel build thread
+(`data/`, `tests/data/`, record in `data/VERIFIED.md`: 21 tests, seen red then green). This document adopts it as
+built and specifies what is still missing (§2.3 onwards). Where an earlier draft of this spec differed from what
+was built, the built layer wins; the differences are listed in §2.2 for the owner.
 
 ## 1. What ships, what does not
 
 | Source | Ships? | Form |
 |---|---|---|
-| CMS ICD-10-CM FY2026 and FY2027 order files (public domain [S63]) | yes, complete | compact derived tables (§2) |
-| Medicare Code Editor v43.1 age lists (federal) | yes | `age_edits.tsv` |
-| CMS HCPCS Level II, January 2027 ("public use file" [S43]) | yes, subset | codes starting A, E, G, J, L, Q, V with the short description only |
-| CMS place-of-service codes [S45, S46] | yes | `pos.tsv` (code and name) |
+| CMS ICD-10-CM FY2026 and FY2027 order files (public domain [S63]) | yes (built) | `data/icd10cm/fy2026.tsv`, `fy2027.tsv`, `fy2026-to-fy2027.tsv` |
+| CMS HCPCS Level II, January 2027 ("public use file" [S43]) | yes (built) | `data/hcpcs/hcpcs2027-jan.tsv`: procedure records, one letter plus four digits, no D series |
+| Medicare Code Editor v43.1 age lists (federal) | yes (to build) | `data/mce/age_edits.tsv` |
+| CMS place-of-service codes [S45, S46] | yes (to build) | `data/pos/pos.tsv` (code and name) |
 | HL7 FHIR R4 Claim (CC0 [S50]) | yes, as a shape | field subset, our own example files |
 | CPT codes or descriptors [S62] | **no** | fictional procedure codes `ZZ000` to `ZZ999` |
 | NCCI PTP rows (AMA click-through [S35, S36, S37]) | **no** | fictional pairs, same columns |
@@ -26,53 +30,62 @@ helper), and they do not ship in the learner repository.
 
 Guard: G-3's test fails on any five-digit numeric procedure code or any procedure code outside the two tables.
 
-## 2. Fetch plan and vendored files
+## 2. Reference data: fetch plan and vendored files
 
-`tools/fetch-reference.ts` (bun, TypeScript, build team only):
+### 2.1 As built
 
-1. reads `data/reference/SOURCES.lock.json`;
-2. downloads each URL into `.cache/raw/` (git-ignored);
-3. computes SHA-256 and byte length; on the **first** fetch it writes them into the lock file with the fetch date; on
-   every later fetch a mismatch is a hard failure that prints both hashes (CMS does republish files);
-4. extracts the named member and checks its SHA-256 too;
-5. derives the compact tables below and writes their row counts and hashes back to the lock file;
-6. asserts the measured invariants in the last column. A failed invariant stops the build.
+**Fetcher**: `data/fetch/fetch_cms.py`. Typed (clean under `mypy --strict`), standard library only, maintainer-only.
+`fetch` downloads to `data/fetch/.cache/` (git-ignored) and pins URL, date, bytes and SHA-256 in `data/SOURCES.json`
+on the first fetch; afterwards a different hash is a hard failure (exit 2). `build` writes the tables and pins their
+hashes. `verify` checks cache and outputs. A rebuild from the cache is byte-identical (tested).
 
-Hashes below were measured on 2026-12-09 from the live URLs and are the first-fetch values to record. (They are
-whole-file hashes; the hashes in `research/.../sources/index.tsv` for the same URLs are of registered extracts and differ.)
+| Source URL | Bytes | SHA-256 pinned at first fetch (2026-12-09) |
+|---|---:|---|
+| `https://www.cms.gov/files/zip/2026-code-descriptions-tabular-order.zip` | 2,204,985 | `55a9124a27ca78a4a5c41e1101eda064ec2e08d105ff9e78d1fbd1a83298ef11` |
+| `https://www.cms.gov/files/zip/2027-code-descriptions-tabular-order.zip` | 2,208,022 | `91c6c9d1117764ce72375a0f3a5493b1725dafbc1ab283b55799076c9e194965` |
+| `https://www.cms.gov/files/zip/january-2027-alpha-numeric-hcpcs-file.zip` | 2,579,021 | `3431c598c98c8a0821c15e1eb558f4db5dc6adbb9a4382e7a5d1e389bf2106dd` |
 
-| Source URL | Bytes | SHA-256 of the download | Member used | Invariants asserted |
-|---|---:|---|---|---|
-| `https://www.cms.gov/files/zip/2026-code-descriptions-tabular-order.zip` | 2,204,985 | `55a9124a27ca78a4a5c41e1101eda064ec2e08d105ff9e78d1fbd1a83298ef11` | `icd10cm_order_2026.txt` (14,694,719 bytes, SHA-256 `6dc95c9c…dd11026b`) | 98,186 rows; 74,719 with flag 1; `S72001` flag 0; `S72001A` flag 1; `M722` flag 1 |
-| `https://www.cms.gov/files/zip/april-1-2026-code-descriptions-tabular-order.zip` | 2,242,530 | `4fd9d8b37f02ab42827c7e7be30595c005b0cc3a6bae7a515e3f4c86b6918688` | `Code Descriptions/icd10cm_order_2026.txt` | billable set identical to the October 2025 file (0 added, 0 removed, measured). Checked, **not vendored** |
-| `https://www.cms.gov/files/zip/2027-code-descriptions-tabular-order.zip` | 2,208,022 | `91c6c9d1117764ce72375a0f3a5493b1725dafbc1ab283b55799076c9e194965` | `Code Descriptions/icd10cm_order_2027.txt` (SHA-256 `38981fb2…e4b364265f`) | 98,403 rows; 74,879 with flag 1; against FY2026: **190 billable added, 30 removed**; `M722` flag 0; `M7220`, `M7221`, `M7222` flag 1 |
-| `https://www.cms.gov/files/zip/definition-medicare-code-edits-v43-1.zip` | first fetch | first fetch | the age-conflict section of the definitions document | four lists; about 3,480 rows in all; `Z3800` newborn; `Z00129` pediatric; `O0900` maternity; `F0390` adult |
-| `https://www.cms.gov/files/zip/january-2027-alpha-numeric-hcpcs-file.zip` | 2,579,021 | `3431c598c98c8a0821c15e1eb558f4db5dc6adbb9a4382e7a5d1e389bf2106dd` | `HCPC2027_JAN_ANWEB.txt` (3,269,731 bytes, SHA-256 `fa5c1ef0…c2754c96f`) | 17,257 lines; no code starts with a digit; 6,639 distinct codes start with A, E, G, J, L, Q or V |
-| `https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets` | first fetch | first fetch | the HTML table | about 50 rows; `11`, `22`, `10`, `02` present |
+These three hashes were measured twice, independently, on 2026-12-09 (by the data thread and again while writing
+this spec) and agree. They are whole-file hashes; the hashes in `research/.../sources/index.tsv` for the same URLs
+are of registered extracts and differ.
 
-The full 64-character hashes of the extracted members are written to the lock file by the tool; the two shortened
-ones above are for the reader.
-
-Order-file layout used by the deriver: columns 1-5 order number, 7-13 code without dot, 15 flag, 17-76 short
-description, 78 onwards long description [S21]. The deriver keeps code, flag and short description.
-
-**Vendored under `data/reference/` (about 1.7 MB in all):**
-
-| File | Rows | Size | Notes |
+| Vendored file | Rows | Size | Columns and rules |
 |---|---:|---:|---|
-| `icd10cm/fy2026.tsv.gz` | 98,186 | 0.70 MB (measured; 5.8 MB unpacked) | code, flag, short description; headers included because COD-2 needs them |
-| `icd10cm/fy2027.tsv.gz` | 98,403 | 0.70 MB (measured) | same |
-| `icd10cm/delta-fy2026-fy2027.tsv` | 220 | about 12 KB | `added` or `removed`, code, description; generated, used by the brownfield lab's report check |
-| `icd10cm/releases.json` | 2 (3 after the brownfield lab) | under 1 KB | `[{"id":"icd10cm-fy2026","effective":"2025-10-01","file":"fy2026.tsv.gz"}, {"id":"icd10cm-fy2027","effective":"2026-10-01","file":"fy2027.tsv.gz"}]`. CMS has announced 2 new codes for 1 April 2027; that file is not out, so the registry is data and a third row can be added without code |
-| `age_edits.tsv` | about 3,480 | about 0.1 MB | list (`newborn`, `pediatric`, `maternity`, `adult`), code |
-| `hcpcs_level2.tsv` | 6,639 | about 0.2 MB | code, short description, effective date, termination date. Only the Level II alpha-numeric rows; the record layout warns that CPT descriptors elsewhere fall under the AMA agreement [S80] |
-| `pos.tsv` | about 50 | 3 KB | code, name |
-| `SOURCES.lock.json` | | 3 KB | URL, fetch date, bytes, SHA-256, member, member SHA-256, derived file, rows, derived SHA-256 |
-| `NOTICE.md` | | 1 KB | what is federal public-domain data, what is fictional, and that nothing here is endorsed by CMS or HL7 [S52] |
+| `data/icd10cm/fy2026.tsv` | 90,751 | 6.15 MB | `code` (no dot), `code_dotted`, `billable` (the order file's flag [S19, S20]), `short_description`. All 74,719 billable rows, plus header rows of length 3, 4 and 6. The 7,435 five-character headers are dropped for size; each is a prefix of a kept billable code, and a dropped header is rejected by COD-2 exactly as a kept one is (not in the billable set) |
+| `data/icd10cm/fy2027.tsv` | 90,951 | 6.17 MB | same; 74,879 billable |
+| `data/icd10cm/fy2026-to-fy2027.tsv` | 224 | 14 KB | `change` (`added` 190, `deleted` 30, `revised` 4), `code`, `old_text`, `new_text`. Over billable codes. 15 of the 30 deleted codes remain as headers in FY2027 (for example `M722`, `I420`, `D691`); 15 are gone |
+| `data/hcpcs/hcpcs2027-jan.tsv` | 8,929 | 0.50 MB | `code`, `short_description`, `added`, `effective`, `terminated`. Every letter series except D (dental codes are the ADA's). 1,364 rows have a termination date. For "active on the date of service" INT-3 uses `added` and `terminated`; `effective` is the date of the row's last change (for example `G0438` shows 2026-01-01) and must not be used as a start date |
+| `data/SOURCES.json`, `data/LICENSES.md`, `data/VERIFIED.md` | | 10 KB | pins, licence quotes checked against the captured pages, the red and green run record |
 
-Why complete ICD-10-CM tables and not a sample: at 0.7 MB a release, completeness is cheaper than explaining a
-sample, any code a learner or Copilot tries gives a true answer, and the 190 and 30 difference is real. Load time in
-Python is a one-off under half a second per release (to be measured in wave 1; budget 1 second).
+Total about 12.8 MB of plain text (the layer's own test budget is 13 MB). A clone transfers far less because git
+compresses it; the build team measures the clone size in wave 0.
+
+Checked against these files while writing this spec (all true): `S72001`, `T360X1` and `A00` are headers in both
+years; `S72001A` and `T360X1A` are billable in both; `M722` and `I420` are billable in FY2026 and headers in FY2027;
+`M7220`, `M7221`, `M7222` and `I4201` exist only in FY2027; `Z00129`, `Z3800`, `O0900`, `F0390`, `W010XXA`,
+`S52501A`, `E1165`, `E119`, `I10`, `Z0000` are billable in both; `G0008`, `G0009`, `G0438`, `G0439`, `G0101`,
+`Q0091`, `J0696`, `J1100`, `J3420`, `A4253`, `E0114` are active Level II codes; `C5271` was terminated on 2025-12-31.
+
+### 2.2 Where the built layer differs from this spec's first draft (owner may overrule)
+
+| Point | Built | First draft | Position taken |
+|---|---|---|---|
+| Fetch tool language | typed Python, standard library | TypeScript under bun | keep the built one: it is typed, tested and needs no extra toolchain. The brief allowed "typed or Java/Python-free" |
+| Table form | plain TSV, 12.8 MB | gzip, about 1.4 MB | keep plain text: Copilot and `grep` can read it, which the Copilot-first steer values more than 11 MB |
+| ICD headers | lengths 3, 4, 6 kept; length 5 dropped | all kept | keep; no law or example needs a five-character header |
+| HCPCS scope | all series but D | A, E, G, J, L, Q, V only | keep; G-3 and INT-3 are written for the built scope |
+| Location | `data/icd10cm`, `data/hcpcs` | `data/reference/...` | keep the built paths; the rest of this spec uses them |
+
+### 2.3 Still to build (same fetcher, same pinning, tests first)
+
+| File | Source | Rows | Invariants to assert |
+|---|---|---:|---|
+| `data/icd10cm/releases.json` | written by hand | 2 | `[{"id":"icd10cm-fy2026","effective":"2025-10-01","file":"fy2026.tsv"}, {"id":"icd10cm-fy2027","effective":"2026-10-01","file":"fy2027.tsv"}]`. Releases are data: CMS has announced 2 new codes for 1 April 2027 and that file is not out yet, so a third row must need no code change |
+| (check only, not vendored) | `https://www.cms.gov/files/zip/april-1-2026-code-descriptions-tabular-order.zip` (2,242,530 bytes, SHA-256 `4fd9d8b37f02ab42827c7e7be30595c005b0cc3a6bae7a515e3f4c86b6918688`, measured) | | its billable set equals the October 2025 file's: 0 added, 0 removed (measured). This is why two releases are enough for dates from 2025-10-01, and the fetcher must keep asserting it |
+| `data/mce/age_edits.tsv` | `https://www.cms.gov/files/zip/definition-medicare-code-edits-v43-1.zip`, age-conflict section | about 3,480 | columns `list`, `code`; four lists (`newborn`, `pediatric`, `maternity`, `adult`) [S22, S23]; `Z3800` newborn, `Z00129` pediatric, `O0900` maternity, `F0390` adult (all four read from the captured copy); every code exists in FY2026 or FY2027 |
+| `data/pos/pos.tsv` | `https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets` | about 50 | columns `code`, `name`; `02`, `10`, `11`, `12`, `19`, `21`, `22`, `23` present |
+
+The size budget in `tests/data/test_provenance.py` rises only by these small files (under 0.2 MB).
 
 ## 3. Fictional plan tables (`data/plan/`)
 
@@ -95,7 +108,7 @@ The plan name is checked against a web search in the adversarial review; if it c
 
 ## 4. Fixture claims (`data/fixtures/claims.jsonl`)
 
-Generated once by `tools/gen-fixtures.ts` (bun, seeded, deterministic), reviewed, committed. Learners never run it.
+Generated once by `tools/gen-fixtures.ts` (TypeScript under bun, seeded, deterministic; a build-team tool that does not ship), reviewed, committed. Learners never run it.
 236 claims: 200 clean and 36 edge cases. All dates of service lie between 2025-10-01 and 2026-12-05; about 110
 clean claims fall under FY2026 and 90 under FY2027.
 
@@ -104,7 +117,7 @@ clean claims fall under FY2026 and 90 under FY2027.
 | Property | Rule |
 |---|---|
 | Diagnoses | 1 to 4 per claim from a curated list of about 60 real codes, each checked billable in the release for its date; at least 30 claims carry a 7-character code, at least 8 a placeholder X (`T360X1A`, `W010XXA`), at least 6 a code that exists in only one release used on the right side of 2026-10-01 (`M722` before, `M7221` after) |
-| Procedures | 1 to 3 lines; about 25 HCPCS Level II codes (checked present: `G0008`, `G0009`, `G0438`, `G0439`, `G0101`, `Q0091`, `J0696`, `J1100`, `J3420`, `A4253`, `E0114`) and about 30 `ZZ` codes |
+| Procedures | 1 to 3 lines; about 25 HCPCS Level II codes (among them `G0008`, `G0009`, `G0438`, `G0439`, `G0101`, `Q0091`, `J0696`, `J1100`, `J3420`, `A4253`, `E0114`) and about 30 `ZZ` codes |
 | Realism | diagnosis and procedure plausibly go together (an injection code with an infection diagnosis, a preventive visit code with `Z0000`); billed amounts between 60 and 140 percent of the fee; reviewed by the adversarial data cell with a clinical-coding checklist |
 | Built-in positives | 4 legitimate `RT` and `LT` pairs (INT-2); 12 claims from the two audit providers (AUD-1); 3 claims received exactly on the anniversary (ADJ-1); 6 lines with 3500 bps coinsurance on amounts ending in a half cent (G-2); lines at POS `10`, `02`, `22` (ADJ-2); a deleted pair billed after its deletion date (EDT-1); a legitimate bypass on an indicator-1 pair (EDT-2); unit totals exactly at a limit (EDT-3) |
 
@@ -114,7 +127,7 @@ clean claims fall under FY2026 and 90 under FY2027.
 |---|---:|---|
 | INT-1 | 3 | wrong check digit (also the G-4 log canary); leading 3; nine digits |
 | INT-2 | 2 | two exact duplicates of clean claims |
-| INT-3 | 4 | `"185.005"`; `Z9999`; `G9999X`; a Level II code used after its termination date |
+| INT-3 | 4 | `"185.005"`; `Z9999`; `G9999X`; `C5271` on 2026-01-15, after its termination on 2025-12-31 |
 | COD-2 | 3 | `S72001`, `T360X1`, `A00` |
 | COD-3 | 4 | `M722` on 2026-10-01; `I420` on 2026-11-15; `M7221` on 2026-09-30; `I4201` on 2026-08-20 |
 | COD-4 | 2 | external cause first; a repeated code |
@@ -170,5 +183,5 @@ A reviewer cell that did not generate the data checks, and records in `data/REVI
 2. Every diagnosis and procedure in a clean claim exists and is billable or active in the release for its date; every edge case fails for its stated law and for no other.
 3. Consistency: every value used in `ONTOLOGY.md`, `docs/laws/`, the tickets, the fee schedule and the expected files is the same value (script: extract code-formatted tokens from the docs and resolve each against the tables).
 4. Realism: a reader with claims experience finds no impossible combination (age against diagnosis list, units against service, place of service against service).
-5. Licence: no CPT, no NCCI or MUE row, no X12 code text, no seed-repository content; `NOTICE.md` accurate.
-6. The fetch tool, run again from an empty cache, reproduces every vendored file byte for byte.
+5. Licence: no CPT, no NCCI or MUE row, no X12 code text, no seed-repository content; `data/LICENSES.md` accurate and extended to the fictional tables.
+6. The fetcher, run again from an empty cache, reproduces every vendored file byte for byte.
