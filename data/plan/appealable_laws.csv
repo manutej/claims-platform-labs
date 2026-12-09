@@ -1,0 +1,8 @@
+# FICTIONAL. Quillfeather Health Plan is not a real plan. Not CMS, NCCI, MUE or X12 data.
+law,appealable,evidence_field
+ADJ-1,yes,proof_of_receipt_date
+ADJ-4,yes,coverage_correction
+EDT-2,no,
+EDT-1,no,
+EDT-3,yes,units_correction
+ADJ-2,yes,pos_correction

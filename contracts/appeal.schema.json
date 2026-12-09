@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "appeal: one appeal of one denied line (APL-1, APL-2)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version"
+    },
+    "appeal_id": {
+      "type": "string",
+      "pattern": "^APL-[0-9]{4}-[0-9]{4}$"
+    },
+    "claim_id": {
+      "$ref": "#/$defs/claim_id"
+    },
+    "line": {
+      "$ref": "#/$defs/seq"
+    },
+    "decision_date": {
+      "$ref": "#/$defs/date"
+    },
+    "filed_date": {
+      "$ref": "#/$defs/date"
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "proof_of_receipt_date": {
+          "$ref": "#/$defs/date"
+        },
+        "coverage_correction": {
+          "$ref": "#/$defs/date"
+        },
+        "units_correction": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pos_correction": {
+          "type": "string",
+          "pattern": "^[0-9]{2}$"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": []
+    }
+  },
+  "required": [
+    "schema_version",
+    "appeal_id",
+    "claim_id",
+    "line",
+    "decision_date",
+    "filed_date",
+    "evidence"
+  ],
+  "$defs": {
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "cents": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "law": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}-[0-9]$"
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}-[0-9]{3}$"
+    },
+    "npi": {
+      "type": "string",
+      "pattern": "^[12][0-9]{9}$"
+    },
+    "claim_id": {
+      "type": "string",
+      "pattern": "^CLM-[0-9]{4}-[0-9]{6}$"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    }
+  }
+}

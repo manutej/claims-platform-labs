@@ -1,0 +1,18 @@
+# FICTIONAL. Quillfeather Health Plan is not a real plan. Not CMS, NCCI, MUE or X12 data.
+group,code,text,law
+INTK,INTK-001,Provider identifier fails its check,INT-1
+INTK,INTK-002,Duplicate of an earlier claim,INT-2
+INTK,INTK-003,Amount or procedure code not in the tables,INT-3
+CODE,CODE-010,Diagnosis not valid on date of service,COD-3
+CODE,CODE-011,Diagnosis sequence or repeat,COD-4
+CODE,CODE-012,Diagnosis conflicts with member age,COD-5
+PLAN,PLAN-110,Service bundled into another line,EDT-1
+PLAN,PLAN-111,Modifier does not bypass the bundle,EDT-2
+PLAN,PLAN-112,Units over the limit,EDT-3
+PLAN,PLAN-129,Filed after the timely filing limit,ADJ-1
+PLAN,PLAN-130,No price for this place of service,ADJ-2
+PLAN,PLAN-131,Not covered on date of service,ADJ-4
+PLAN,PLAN-145,Billed above the fee schedule,ADJ-2
+PLAN,PLAN-301,Appeal filed out of time,APL-1
+MEMB,MEMB-201,Applied to member deductible,ADJ-3
+MEMB,MEMB-202,Member coinsurance,ADJ-3

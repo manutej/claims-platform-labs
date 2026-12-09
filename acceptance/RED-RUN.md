@@ -37,8 +37,8 @@ vacuously.
    `normalize_code(raw)`, and `lab.claims.contract.CanonicalJson.roundTrip(String, String)` and `normalizeCode(String)`.
    Green must provide these names, or the owner renames them here and in the tests.
 2. **G-3 scope.** ONTOLOGY G-3 says "walks every tracked file". The scan excludes `spec/` and `tools/` (build-side only,
-   ARCHITECTURE.md §6). Reason: `spec/` quotes the No example `1234567893` and other non-fictional-looking values. Also
-   excluded: `mvnw` and `mvnw.cmd`, because `4294967296` is a Maven constant, not an NPI. Owner to confirm the scope.
+   ARCHITECTURE.md §6). Reason: `spec/` quotes the law's No example (a real-valid NPI, not repeated here) and other non-fictional-looking values. Also
+   excluded: `mvnw` and `mvnw.cmd`, because they hold a 10-digit Maven constant (2 to the 32nd), not an NPI. Owner to confirm the scope.
 3. **G-3 file path.** ONTOLOGY G-3 names `acceptance/test_global.py::test_g3_no_shipped_identifier_is_real`. The brief
    asked for `acceptance/test_global.py`. Built as the brief says. ONTOLOGY needs updating or the file moving.
 4. **G-3 coverage guard (a design choice, not in the law's text).** The test also requires `1900000010` (G-3 Yes),

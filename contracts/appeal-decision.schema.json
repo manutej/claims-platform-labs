@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "appeal-decision: the outcome of one appeal (APL-2, APL-3)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version"
+    },
+    "appeal_id": {
+      "type": "string",
+      "pattern": "^APL-[0-9]{4}-[0-9]{4}$"
+    },
+    "claim_id": {
+      "$ref": "#/$defs/claim_id"
+    },
+    "line": {
+      "$ref": "#/$defs/seq"
+    },
+    "outcome": {
+      "enum": [
+        "upheld",
+        "overturned",
+        "dismissed"
+      ]
+    },
+    "law": {
+      "$ref": "#/$defs/law"
+    },
+    "reason": {
+      "$ref": "#/$defs/reason"
+    },
+    "net_cents": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "appeal_id",
+    "claim_id",
+    "line",
+    "outcome",
+    "law",
+    "reason",
+    "net_cents"
+  ],
+  "$defs": {
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "cents": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "law": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}-[0-9]$"
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}-[0-9]{3}$"
+    },
+    "npi": {
+      "type": "string",
+      "pattern": "^[12][0-9]{9}$"
+    },
+    "claim_id": {
+      "type": "string",
+      "pattern": "^CLM-[0-9]{4}-[0-9]{6}$"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    }
+  }
+}
