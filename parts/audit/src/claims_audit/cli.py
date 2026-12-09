@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import IO
 
 from claims_contract import canonical
-from claims_contract.models import AdjudicatedClaim, AuditedClaim
+from claims_contract.models import AdjudicatedClaim, Audit, AuditedClaim
 from pydantic import ValidationError
 
 from claims_audit import rules
@@ -48,7 +48,7 @@ def _audit(records: list[AdjudicatedClaim], plan: Path) -> list[AuditedClaim]:
     return [
         AuditedClaim(
             **{name: getattr(r, name) for name in AdjudicatedClaim.model_fields},
-            audit={"findings": rules.findings_for(found, r.claim_id)},  # type: ignore[arg-type]
+            audit=Audit(findings=rules.findings_for(found, r.claim_id)),
         )
         for r in records
     ]

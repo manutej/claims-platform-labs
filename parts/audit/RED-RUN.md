@@ -153,3 +153,5 @@ M10 is caught only because the inputs are now fed out of order. The earlier fixt
 order and sorted order were the same, which is why an unsorted plant could pass them.
 
 ASK: none. AUD-2 Law states the sort, so the sort is asserted.
+
+Follow-up: replaced the `# type: ignore[arg-type]` in `cli.py` with `audit=Audit(findings=...)`; mypy --strict, ruff, tests (parts/audit and acceptance) and budget re-run green.
