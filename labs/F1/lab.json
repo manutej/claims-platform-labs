@@ -1,0 +1,26 @@
+{
+  "id": "F1",
+  "title": "Support the FY2027 ICD-10-CM release",
+  "minutes": 60,
+  "language": "python",
+  "plant": "start.patch",
+  "pytest": [
+    "acceptance/test_coding.py",
+    "acceptance/test_f1_old_claims.py",
+    "acceptance/test_pipeline.py"
+  ],
+  "maven": [],
+  "protected": [
+    "contracts/",
+    "data/expected/",
+    "data/plan/",
+    "data/hcpcs/",
+    "data/fixtures/",
+    "data/icd10cm/fy2026.tsv",
+    "data/icd10cm/fy2027.tsv",
+    "data/icd10cm/fy2026-to-fy2027.tsv",
+    "acceptance/",
+    "tests/"
+  ],
+  "max_files": 4
+}

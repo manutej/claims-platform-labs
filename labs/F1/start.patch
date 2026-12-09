@@ -1,0 +1,250 @@
+diff --git a/acceptance/test_f1_old_claims.py b/acceptance/test_f1_old_claims.py
+new file mode 100644
+index 0000000..b1fad9f
+--- /dev/null
++++ b/acceptance/test_f1_old_claims.py
+@@ -0,0 +1,43 @@
++"""F1 check: claims dated before 2026-10-01 are coded exactly as before (COD-3, G-1; byte comparison, Python only).
++
++Runs claims-intake then claims-coding over the shipped fixture batch and compares every claim whose earliest line
++date of service is before 2026-10-01 with the committed golden data/expected/coded.jsonl, line for line.
++"""
++
++from __future__ import annotations
++
++import json
++import subprocess
++import sys
++from pathlib import Path
++
++REPO = Path(__file__).resolve().parent.parent
++BIN = Path(sys.executable).parent
++CUTOFF = "2026-10-01"
++
++
++def _run(argv: list[str], stdin: str) -> str:
++    done = subprocess.run(argv, input=stdin, capture_output=True, text=True, cwd=REPO, check=False)
++    assert done.returncode == 0, f"{argv[0]} exited {done.returncode}: {done.stderr[-300:]}"
++    return done.stdout
++
++
++def _early(line: str) -> bool:
++    claim = json.loads(line)
++    return min(item["dos"] for item in claim["lines"]) < CUTOFF
++
++
++def test_f1_claims_before_2026_10_01_are_unchanged(tmp_path: Path) -> None:
++    rejects = tmp_path / "rejects.jsonl"
++    rejects.write_text("", encoding="utf-8")
++    batch = (REPO / "data" / "fixtures" / "claims.jsonl").read_text(encoding="utf-8")
++    ref = ["--reference", "data", "--rejects", str(rejects)]
++    claims = _run([str(BIN / "claims-intake"), "--profile", "fictional", *ref], batch)
++    coded = _run([str(BIN / "claims-coding"), *ref], claims)
++    golden = (REPO / "data" / "expected" / "coded.jsonl").read_text(encoding="utf-8").splitlines()
++    got = {json.loads(x)["claim_id"]: x for x in coded.splitlines()}
++    early = [x for x in golden if _early(x)]
++    assert early, "no claim before 2026-10-01 in the golden file"
++    for expected in early:
++        claim_id = json.loads(expected)["claim_id"]
++        assert got.get(claim_id) == expected, f"claim {claim_id} dated before {CUTOFF} changed (COD-3, G-1)"
+diff --git a/data/icd10cm/releases.json b/data/icd10cm/releases.json
+index 3165de7..d01f43a 100644
+--- a/data/icd10cm/releases.json
++++ b/data/icd10cm/releases.json
+@@ -3,10 +3,5 @@
+     "effective": "2025-10-01",
+     "file": "fy2026.tsv",
+     "id": "icd10cm-fy2026"
+-  },
+-  {
+-    "effective": "2026-10-01",
+-    "file": "fy2027.tsv",
+-    "id": "icd10cm-fy2027"
+   }
+ ]
+diff --git a/parts/coding/src/claims_coding/cli.py b/parts/coding/src/claims_coding/cli.py
+index 88189da..7aa6f76 100644
+--- a/parts/coding/src/claims_coding/cli.py
++++ b/parts/coding/src/claims_coding/cli.py
+@@ -13,11 +13,13 @@ from claims_contract.models import CodedClaim
+ from claims_contract.side_models import Reject
+ 
+ from claims_coding.age import age_law
+-from claims_coding.codeset import CodeSetRegistry, load_registry
+ from claims_coding.normalize import normalize
+ from claims_coding.sequencing import sequence_law
+ from claims_coding.validate import validate_dx
+ 
++RELEASE_ID = "icd10cm-fy2026"
++TABLE_FILE = "fy2026.tsv"
++
+ REASONS = {
+     "COD-2": "CODE-010",
+     "COD-3": "CODE-010",
+@@ -30,12 +32,12 @@ def refusing_law(
+     claim: dict[str, Any],
+     codes: list[str],
+     dos: str,
+-    registry: CodeSetRegistry,
++    table: Path,
+     edits: Path,
+ ) -> str | None:
+     """R-35: the first law that refuses the claim: COD-2 and COD-3 by seq, then COD-4, then COD-5."""
+     for code in codes:
+-        law = validate_dx(code, dos, registry)
++        law = validate_dx(code, dos, table)
+         if law is not None:
+             return law
+     law = sequence_law(codes)
+@@ -48,19 +50,15 @@ def refusing_law(
+     return None
+ 
+ 
+-def code_claim(
+-    claim: dict[str, Any], registry: CodeSetRegistry, edits: Path
+-) -> CodedClaim | Reject:
++def code_claim(claim: dict[str, Any], table: Path, edits: Path) -> CodedClaim | Reject:
+     """COD-1 to COD-5: the coded claim when accepted, else a reject (G-6)."""
+     ordered = sorted(claim["diagnoses"], key=lambda dx: dx["seq"])
+     codes = [normalize(dx["raw"]) for dx in ordered]
+     dos = min(
+         line["dos"] for line in claim["lines"]
+     )  # ONTOLOGY COD: the earliest line DOS
+-    release = registry.release_for(dos)
+-    law = refusing_law(claim, codes, dos, registry, edits)
+-    if law is not None or release is None:
+-        law = law or "COD-3"
++    law = refusing_law(claim, codes, dos, table, edits)
++    if law is not None:
+         return Reject(
+             schema_version="1.0",
+             claim_id=claim["claim_id"],
+@@ -73,20 +71,20 @@ def code_claim(
+         for dx, code in zip(ordered, codes, strict=True)
+     ]
+     claim["coding"] = {
+-        "release_id": release.id,
++        "release_id": RELEASE_ID,
+         "status": "accepted",
+         "diagnoses": diagnoses,
+     }
+     return CodedClaim.model_validate(claim)
+ 
+ 
+-def run(lines: list[str], registry: CodeSetRegistry, edits: Path, rejects: Any) -> int:
++def run(lines: list[str], table: Path, edits: Path, rejects: Any) -> int:
+     """Code every input line. Returns 0, or 1 naming the bad input line number."""
+     for number, text in enumerate(lines, start=1):
+         if not text.strip():
+             continue
+         try:
+-            out = code_claim(json.loads(text), registry, edits)
++            out = code_claim(json.loads(text), table, edits)
+         except (ValueError, KeyError, TypeError):
+             print(f"coding: input line {number} is not a claim record", file=sys.stderr)
+             return 1
+@@ -103,9 +101,8 @@ def main(argv: list[str] | None = None) -> int:
+     parser.add_argument("--reference", type=Path, default=Path("data"))
+     parser.add_argument("--rejects", type=Path, required=True)
+     args = parser.parse_args(argv)
+-    try:
+-        registry = load_registry(args.reference)
+-    except (OSError, ValueError, KeyError):
++    table = args.reference / "icd10cm" / TABLE_FILE
++    if not table.is_file():
+         print(
+             "coding: cannot read the reference tables under --reference",
+             file=sys.stderr,
+@@ -114,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
+     with args.rejects.open("a", encoding="utf-8") as rejects:
+         return run(
+             sys.stdin.read().splitlines(),
+-            registry,
++            table,
+             args.reference / "mce" / "age_edits.tsv",
+             rejects,
+         )
+diff --git a/parts/coding/src/claims_coding/codeset.py b/parts/coding/src/claims_coding/codeset.py
+index dab1f35..1293819 100644
+--- a/parts/coding/src/claims_coding/codeset.py
++++ b/parts/coding/src/claims_coding/codeset.py
+@@ -1,10 +1,8 @@
+-"""COD-2 and COD-3: which ICD-10-CM release is in force, and is a code billable in it."""
++"""COD-2 and COD-3 (single-release form): is a code billable in the ICD-10-CM table we ship."""
+ 
+ from __future__ import annotations
+ 
+ import csv
+-import json
+-from dataclasses import dataclass
+ from functools import cache
+ from pathlib import Path
+ 
+@@ -28,33 +26,3 @@ def is_billable(code: str, table: Path) -> bool:
+     """
+     return code in _billable_codes(table)
+ 
+-
+-@dataclass(frozen=True)
+-class Release:
+-    """One row of releases.json: a release, the date it takes effect, and its table file."""
+-
+-    id: str
+-    effective: str
+-    table: Path
+-
+-
+-@dataclass(frozen=True)
+-class CodeSetRegistry:
+-    """COD-3: the releases, in effective-date order. A release is rows in releases.json, not code."""
+-
+-    releases: tuple[Release, ...]
+-
+-    def release_for(self, dos: str) -> Release | None:
+-        """COD-3: the release in force on dos (until the next release's date), or None before the first."""
+-        in_force = [r for r in self.releases if r.effective <= dos]
+-        return in_force[-1] if in_force else None
+-
+-
+-def load_registry(reference: Path) -> CodeSetRegistry:
+-    """COD-3: read ``icd10cm/releases.json`` under the reference directory (files sit beside it)."""
+-    folder = reference / "icd10cm"
+-    rows = json.loads((folder / "releases.json").read_text(encoding="utf-8"))
+-    releases = (
+-        Release(row["id"], row["effective"], folder / row["file"]) for row in rows
+-    )
+-    return CodeSetRegistry(tuple(sorted(releases, key=lambda r: r.effective)))
+diff --git a/parts/coding/src/claims_coding/validate.py b/parts/coding/src/claims_coding/validate.py
+index 933b11b..fd38d70 100644
+--- a/parts/coding/src/claims_coding/validate.py
++++ b/parts/coding/src/claims_coding/validate.py
+@@ -2,19 +2,18 @@
+ 
+ from __future__ import annotations
+ 
+-from claims_coding.codeset import CodeSetRegistry, is_billable
++from pathlib import Path
+ 
++from claims_coding.codeset import is_billable
+ 
+-def validate_dx(code: str, dos: str, registry: CodeSetRegistry) -> str | None:
+-    """COD-3 and COD-2: None when billable in the release in force on dos, else the refusing law ID.
++FIRST_RELEASE_EFFECTIVE = "2025-10-01"
+ 
+-    No release in force: COD-3. Billable in some other release: COD-3 (a real code, the wrong date). Billable in none: COD-2.
++
++def validate_dx(code: str, dos: str, table: Path) -> str | None:
++    """COD-3 and COD-2: None when billable, else the refusing law ID.
++
++    A date of service before the first release is refused COD-3. Otherwise the one table decides.
+     """
+-    release = registry.release_for(dos)
+-    if release is None:
+-        return "COD-3"  # COD-3: no release in force on dos, so every code is refused
+-    if is_billable(code, release.table):
+-        return None
+-    if any(is_billable(code, other.table) for other in registry.releases):
++    if dos < FIRST_RELEASE_EFFECTIVE:
+         return "COD-3"
+-    return "COD-2"
++    return None if is_billable(code, table) else "COD-2"
