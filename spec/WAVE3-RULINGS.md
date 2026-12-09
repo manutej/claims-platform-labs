@@ -12,3 +12,10 @@
   lowest claim ID is kept"). **Tests**: the INT-2 test feeds the duplicates in reverse ID order and asserts the
   lower ID is kept; any golden that changes is regenerated in the same commit as the amendment and the change
   explained.
+
+## W3-2 A failed intake run writes nothing (orchestrator note)
+
+Intake now reads the whole batch before deciding (W3-1), so an input-shape error (R-1, exit 1) stops the run before
+any record or reject is written. That is the clearer reading of R-1: a run that exits 1 has no output a later stage
+could mistake for a finished batch. The earlier note "nothing is written for that claim" is superseded: nothing is
+written for the run.

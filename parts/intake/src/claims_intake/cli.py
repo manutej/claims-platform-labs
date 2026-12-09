@@ -36,23 +36,32 @@ def reject_record(claim_id: str, law: str) -> str:
 
 
 def run(lines: list[str], profile: str, table: procedure.Windows, rejects: Any) -> int:
-    """Process the whole input of one run (G-5). Returns the exit code: 0, or 1 naming the bad input line number."""
-    seen: set[dedupe.Key] = set()
+    """Process the whole input of one run (G-5, W3-1). Returns the exit code: 0, or 1 naming the bad input line number.
+
+    Decisions are made in claim-ID order (the lowest ID of a duplicate set is kept, whatever the input order); output
+    and rejects are then written in input order (G-5)."""
+    claims: list[dict[str, Any]] = []
     for number, text in enumerate(lines, start=1):
         if not text.strip():
             continue
         try:
-            claim = parse.parse_claim(json.loads(text))
+            claims.append(parse.parse_claim(json.loads(text)))
         except (ValueError, KeyError, IndexError, TypeError):
             print(f"intake: input line {number} is not a claim-input record", file=sys.stderr)
             return 1
-        law = refusing_law(claim, profile, table, seen)
+    seen: set[dedupe.Key] = set()
+    verdict: dict[int, str | None] = {}
+    for index in sorted(range(len(claims)), key=lambda i: (claims[i]["claim_id"], i)):
+        verdict[index] = refusing_law(claims[index], profile, table, seen)
+        if verdict[index] is None:
+            dedupe.remember(claims[index], seen)
+    for index, claim in enumerate(claims):
+        law = verdict[index]
         if law is not None:
             rejects.write(reject_record(claim["claim_id"], law))
             log.warn_reject(claim["claim_id"], law)
-            continue
-        dedupe.remember(claim, seen)
-        sys.stdout.write(dumps(Claim.model_validate(claim).model_dump(mode="json")))
+        else:
+            sys.stdout.write(dumps(Claim.model_validate(claim).model_dump(mode="json")))
     return 0
 
 

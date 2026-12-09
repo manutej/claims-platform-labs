@@ -183,3 +183,8 @@ and `000039`, and `CLM-2026-000051` and `000055`; both pairs match on member, re
   it. Value unchanged (`INTK-002`).
 - Not checked: `tools/fixtures-gen/edge-intake.ts:17-21` and `tools/gen-fixtures.test.ts:524`. They build the INT-2
   copies; I did not confirm which ID the copy gets.
+
+Wave 3: W3-1 green. `cli.run` now parses the whole batch, decides in (claim ID, input index) order so the lowest ID of a
+duplicate set is kept, then writes accepted claims and rejects in input order (G-5). Only `parts/intake/src/claims_intake/cli.py`
+changed. `pytest acceptance/test_intake.py acceptance/test_global.py parts/intake -q`: 11 passed; mypy --strict and ruff clean;
+budget parts/intake 185 / 450. A bad input line now exits 1 before anything is written for the run.
