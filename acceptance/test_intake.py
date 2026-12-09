@@ -106,11 +106,11 @@ def _claim(
 
 
 def _run(tmp_path: Path, claims: list[dict[str, Any]], profile: str = "fictional") -> Run:
-    assert CLI.exists(), f"{CLI.name} is not installed in the workspace venv yet (no console script in parts/intake)"
     validator = jsonschema.Draft202012Validator(json.loads(INPUT_SCHEMA.read_text(encoding="utf-8")))
     for claim in claims:
         errors = [error.message for error in validator.iter_errors(claim)]
         assert not errors, f"test input {claim['id']} is not a valid claim-input: {errors}"
+    assert CLI.exists(), f"{CLI.name} is not installed in the workspace venv yet (no console script in parts/intake)"
 
     run_dir = Path(tempfile.mkdtemp(dir=tmp_path))
     rejects_path = run_dir / "rejects.jsonl"
@@ -140,7 +140,9 @@ def _jsonl(text: str) -> list[dict[str, Any]]:
 
 def _assert_refused(run: Run, claim_id: str, law: str, reason: str) -> None:
     record = run.rejected.get(claim_id)
-    assert record is not None, f"{claim_id} was not refused; accepted {sorted(run.accepted)}, rejected {sorted(run.rejected)}"
+    assert record is not None, (
+        f"{claim_id} was not refused; accepted {sorted(run.accepted)}, rejected {sorted(run.rejected)}"
+    )
     # G-6: every refusal names its law and one reason code from data/plan/reason_codes.csv.
     assert (record["stage"], record["law"], record["reason"]) == ("intake", law, reason), record
 
