@@ -480,7 +480,7 @@ tools/gen-plan.ts`, `bun tools/gen-fixtures.ts --seed 1 --out data/fixtures`, `.
 and the contract examples rebuilt from the same output). No law changed. `spec/DATA-FIX-W3.md` has the finding-by-finding record,
 the commands and the table of changed expected values. What it settles here:
 
-1. **Members start with the deductible met (F-1).** `members.jsonl`: 36 of 40 members have `deductible_met_cents` 50000 (the
+1. **Members start with the deductible met (F-1).** `members.jsonl`: 36 of 40 members have met their deductible: 34 at `deductible_met_cents` 50000 (the
    `QF-STANDARD` in-network deductible and the `QF-PLUS` out-of-network one); the two half-cent members keep 100000; four members
    (`ZZM000000009` 25000, `ZZM000000014` 0, `ZZM000000023` 40000, `ZZM000000027` 15000) have not met it. ADJ-3 starts every claim
    from the amount left and never carries it (R-22), so each of the four has one or two claims, in network except `ZZM000000009`

@@ -97,3 +97,25 @@ Not verified, and open:
 - Owner may overrule R-21 (rendering NPI selects the network) and R-25 (column-two by table membership).
 - P-3 replay against INT-2's first-duplicate rule is open for wave 3.
 - Intake house style (§8) is planted in cell 5.5, not yet.
+
+## Wave 3: seams, global laws, pipeline, goldens (red, rulings, green, fresh verifier, data gate)
+
+Command: `./lab test`, exit 0, at 4df3652. Python 106 passed; acceptance 37 passed; Java ok; xlang 16 of 16 byte-equal.
+`bun test` (tools) 86 passed, 0 failed. `bun tools/gen-expected.ts --check`, `gen-plan.ts --check`, `gen-fixtures.ts --check`: all match.
+
+| Step | Commits | Result |
+|---|---|---|
+| Red: seams S-2/S-3, global G-1/G-4/G-5, pipeline P-1..P-3 | records in `acceptance/RED-RUN-W3-*.md` | seen red on current code or planted faults |
+| Rulings | `spec/WAVE3-RULINGS.md` W3-1 to W3-6; ONTOLOGY amended first, in separate commits | |
+| Green | 564f11d; Python clock scan e90933f | fresh verifier: 11 of 12 planted faults caught, 5 goldens checked by hand; the miss (Python clock) closed in e90933f, seen red |
+| Data review | 36b0256 (HOLD: 2 must-fix) | |
+| Data fix | ee427f5; expected-value change 4df3652 (AUD-2 quoted) | deductible test seen red on old generator (14 members over) |
+| Data re-review (fresh) | `spec/DATA-REVIEW-W3-R2.md` | **SHIP**: fictional 5, realistic 4, consistent 4, counts 4, teachable 4 |
+
+Not verified, and open:
+- Offline `./lab test` skips 2 data checks (no download cache; R1 F-14).
+- The goldens prove the pipeline agrees with itself, not that it is right; the hand checks above are the only outside oracle.
+- `contracts/examples` were rebuilt by an uncommitted one-off script; no generator or test ties their later-stage sections to the pipeline (re-review should-fix 1).
+- Re-review should-fix 2 to 7 (stray `out/plan-APL-2027-0002/`, `zz-retired` date vs claim 109, stale citations at `ONTOLOGY.md:88,164,400`, W3-F-10..12, `units-ceiling` thin) carry to wave 5. `DATA.md` member count corrected (34 at 50000).
+- Two verifiers' broad greps touched `spec/MUTATIONS.md`; both report using none of it.
+- Owner rulings R-21 and R-25 still open.
