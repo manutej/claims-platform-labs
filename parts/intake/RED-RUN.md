@@ -1,0 +1,55 @@
+# RED run: Wave 2, intake lane (INT-1, INT-2, INT-3) and the intake CLI smoke test
+
+Revision: `781cd5e` plus uncommitted red files (`acceptance/test_intake.py`, `parts/intake/tests/test_cli_smoke.py`,
+this file). No product code, no data, nothing committed.
+
+## Commands and counts
+
+| Command | Collected | Passed | Failed | Skipped |
+|---|---:|---:|---:|---:|
+| `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_intake.py -q` | 3 | 0 | 3 | 0 |
+| `UV_OFFLINE=1 uv run --frozen pytest parts/intake -q` | 2 | 1 | 1 | 0 |
+| `UV_OFFLINE=1 uv run --frozen mypy --strict acceptance/test_intake.py parts/intake/tests/test_cli_smoke.py` | clean | | | |
+| `UV_OFFLINE=1 uv run --frozen ruff check acceptance/test_intake.py parts/intake/tests/test_cli_smoke.py` | clean | | | |
+| `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_global.py -q` (G-3 scan) | 3 | 2 | 1 | 0 |
+
+The 1 passing test in `parts/intake` is the existing skeleton smoke test (`__version__`). The G-3 failure is not from
+this lane: it is `parts/coding/RED-RUN.md` holding a real-valid NPI literal. The scan reports no finding in
+`acceptance/test_intake.py` or `parts/intake/tests/test_cli_smoke.py`.
+
+## One failure line per test (all red on the missing console script, not on a law value)
+
+- **INT-1** `acceptance/test_intake.py::test_int1_check_digit_is_enforced`: `AssertionError: claims-intake is not installed in the workspace venv yet (no console script in parts/intake)`
+- **INT-2** `acceptance/test_intake.py::test_int2_duplicate_key_includes_modifier_and_provider`: `AssertionError: claims-intake is not installed in the workspace venv yet (no console script in parts/intake)`
+- **INT-3** `acceptance/test_intake.py::test_int3_amounts_exact_and_codes_from_table`: `AssertionError: claims-intake is not installed in the workspace venv yet (no console script in parts/intake)`
+- **CLI smoke** `parts/intake/tests/test_cli_smoke.py::test_cli_runs_on_fixture_slice_and_exits_zero`: `AssertionError: claims-intake is not installed in the workspace venv yet (no console script in parts/intake)`
+
+Red-for-the-right-reason caveat: the test inputs are validated against `contracts/claim-input.schema.json` before the
+CLI check, so a malformed input would fail on its own message. No test reaches a law value yet, because the entry
+point does not exist. Each assertion message names its law.
+
+## Identifiers (DATA.md §8 item 4)
+
+No real-valid NPI is a literal in either file. The INT-1 wrong-digit case uses `1900000020` (fails the fictional and
+the real check). The CMS documented value (real-valid, stem 123456789) is computed at test time from stem `123456789` with the real constant 24.
+The test helper follows `tools/ids.ts` (stem Luhn sum plus constant). The G-3 scan of the two new files: no findings.
+
+## ASK (owner decisions; each assertion is written so only the law's own reading is asserted)
+
+1. **Entry point.** The spec names the CLI (`claims-intake`, ARCHITECTURE §4) but not its module or function names. The
+   tests run it as a black box with `--profile` and `--rejects`. Green must provide the console script with those flags.
+2. **Exit code on refusals.** The tests assume a refused claim still exits 0 (refusals go to the rejects file, G-6).
+   Owner to confirm.
+3. **Fictional table dates.** `procedures_fictional.csv` uses `effective_date` and `termination_date`, where INT-3 says
+   `added` and `terminated`. The tests use only DOS inside the window, so they do not read the reading; no boundary
+   test on a ZZ code (ZZ900 is the only terminated one).
+4. **Derived cases.** Some assertions follow from the law's statement with no Yes or No example: rendering NPI in the
+   duplicate key (INT-2), "every line matches" (INT-2), amount "185.5" to 18550 (INT-3, "exactly"), the C5271 boundaries
+   on 2025-12-31 and 2013-12-31 (INT-3), and the cross-profile refusals (INT-1: production profile refuses 1900000010,
+   fictional refuses the CMS value). Flagged in comments with "Derived". Owner to confirm.
+5. **INT-1 No example replaced.** ONTOLOGY's wrong-digit example is real-valid; the test uses `1900000020` instead,
+   which fails both checks. ONTOLOGY text should change, or accept the substitution.
+6. **Batch isolation for INT-1.** INT-1 runs one CLI call per case. Batching would trip INT-2, because the duplicate key
+   does not include the billing NPI.
+7. **Style.** ARCHITECTURE §8 says intake uses flake8 at 120 columns with no formatter. The brief asks for ruff and
+   mypy --strict, which the tests pass; line length is kept at 120 or under.

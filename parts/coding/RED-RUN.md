@@ -64,5 +64,5 @@ fails on an import or collection error (`_entry()` looks each entry point up by 
 ## Other red-state observations (not this lane)
 
 - `acceptance/test_global.py::test_g3_no_shipped_identifier_is_real` is red at this revision, from another lane's
-  untracked file: `acceptance/test_intake.py` contains `1900000013`, which the scan flags as a real-check-passing value
+  untracked file: `acceptance/test_intake.py` contains `(the spec's INT-1 No example, withheld: it passes the real check)`, which the scan flags as a real-check-passing value
   starting with 1. This lane did not touch that file. The main session should check it before the wave closes.

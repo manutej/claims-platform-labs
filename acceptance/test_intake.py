@@ -9,9 +9,9 @@ Entry points the spec does not name (the green cell must provide them; a missing
   console script `claims-intake` in the workspace venv, with --profile {fictional,production} and --rejects PATH;
   it exits 0 when it refuses claims (refusals go to the rejects file, G-6).
 
-Identifiers in this file: no real-valid NPI is written as a literal (DATA.md §8 item 4). ONTOLOGY INT-1's No example
-1900000013 is real-valid, so it is replaced by 1900000020, which fails both checks; the real-valid CMS example is
-computed at test time from its stem (DATA.md §5).
+Identifiers in this file: no real-valid NPI is written as a literal (DATA.md §8 item 4). ONTOLOGY INT-1's wrong-digit
+No example is real-valid, so it is replaced by a value that fails both checks (see the INT-1 test); the real-valid CMS
+example is computed at test time from its stem (DATA.md §5).
 """
 
 from __future__ import annotations
@@ -165,7 +165,7 @@ def test_int1_check_digit_is_enforced(tmp_path: Path) -> None:
     assert _assert_accepted(run, "CLM-2026-000132")["billing_npi"] == cms_npi
 
     # INT-1 No, profile fictional: wrong check digit. 1900000020 fails the fictional check (needs 8) and the real
-    # check (needs 1), so it is refused on the digit alone. (ONTOLOGY's example 1900000013 is real-valid; not used.)
+    # check (needs 1), so it is refused on the digit alone. (ONTOLOGY's real-valid No example is not used.)
     run = _run(tmp_path, [_claim("CLM-2026-000133", billing="1900000020")])
     _assert_refused(run, "CLM-2026-000133", "INT-1", REASON_INT1)
 

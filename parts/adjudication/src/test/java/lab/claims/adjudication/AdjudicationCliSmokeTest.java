@@ -1,8 +1,8 @@
 package lab.claims.adjudication;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,7 +40,7 @@ class AdjudicationCliSmokeTest {
         String stdout = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         boolean finished = process.waitFor(120, TimeUnit.SECONDS);
 
-        assertEquals(true, finished, "AdjudicationCli did not finish within 120 seconds");
+        assertTrue(finished, "AdjudicationCli did not finish within 120 seconds");
         assertEquals(0, process.exitValue(),
                 "AdjudicationCli must exit 0 on its fixture slice; stderr: " + Files.readString(stderr));
         assertEquals(2, stdout.lines().filter(line -> !line.isBlank()).count(),
