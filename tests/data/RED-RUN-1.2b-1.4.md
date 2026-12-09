@@ -220,3 +220,42 @@ Notes for the data cell:
    a member row is the seven old keys, and no key may match `/sex/`. R1's own F-2 test requires `sex` in `members.jsonl`, so both
    cannot hold. Fix is in the test: append `"sex"` to the key list and drop `sex` from the forbidden-key pattern. The other 74
    `tools/` tests pass. `scenarios.csv` is built by `buildScenarios()`, not `buildPlan()`, so the "exactly the eleven files" test stays green.
+
+## Data review R2 (`spec/DATA-REVIEW-R2.md`, findings R2-1 to R2-6 and learner load)
+
+File: `tests/data/test_data_review_r2.py`. Reads committed data only; nothing edited, nothing committed.
+`spec/MUTATIONS.md` was not read. Frequency and pairing rules apply to clean claims; no edge case is needed to test a frequency law.
+
+| Command | Collected | Passed | Failed | Skipped |
+|---|---:|---:|---:|---:|
+| `uv run pytest tests/data/test_data_review_r2.py -q` | 18 | 0 | 18 | 0 |
+| `uv run mypy --strict tests/data/test_data_review_r2.py` | clean ("no issues found in 1 source file") | | | |
+| `uv run ruff check tests/data/test_data_review_r2.py` | clean | | | |
+
+Failure line per test, in file order (each an `AssertionError` on a data assertion or a `Path.exists` check):
+
+- `test_r2_1_scenario_walking_aid_rows_allow_lower_limb_diagnoses_only` (R2-1): 8 non-lower-limb codes on the crutches and cane rows (S52501A, S42001A, S62101A, S6000XA, M2550, M5450)
+- `test_r2_1_clean_walking_aid_claims_carry_lower_limb_diagnoses_only` (R2-1): 11 clean walking-aid claims carry non-lower-limb codes (for example 000029, 000052, 000079)
+- `test_r2_2_g0438_is_billed_at_most_once_per_member` (R2-2): G0438 more than once for ZZM000000008 and ZZM000000033
+- `test_r2_2_wellness_visits_are_at_most_once_in_any_365_days` (R2-2): G0438 or G0439 pairs closer than 365 days for ZZM000000033, ZZM000000008, ZZM000000018
+- `test_r2_2_yearly_wellness_visit_never_precedes_the_first_visit` (R2-2): ZZM000000018 has G0439 before its first G0438
+- `test_r2_2_colonoscopy_and_other_screening_are_at_most_once_per_365_days` (R2-2): 21 screening pairs closer than 365 days across 14 members
+- `test_r2_2_prostate_screening_is_at_most_once_per_365_days` (R2-2): prostate pairs closer than 365 days for ZZM000000018 (three), ZZM000000032, ZZM000000008, ZZM000000036
+- `test_r2_3_scenario_pelvic_exam_row_does_not_list_the_mammogram_code` (R2-3): the `pelvic-breast-exam` row lists Z1231
+- `test_r2_3_clean_claims_never_pair_pelvic_exam_with_the_mammogram_code` (R2-3): 000056 and 000104 carry G0101 with Z1231
+- `test_r2_4_scenario_portable_xray_rows_are_not_hospital_pos_or_concussion` (R2-4): the Q0092 rows allow POS 21 and 22 and S060X0A
+- `test_r2_4_clean_claims_keep_q0092_out_of_hospital_pos_and_concussion` (R2-4): 000018, 000064, 000115, 000125, 000135
+- `test_r2_5_pneumococcal_rows_start_at_50_unless_a_risk_condition_is_listed` (R2-5): `pneumonia-shot` min_age 19 with Z23 only
+- `test_r2_5_clean_pneumococcal_claims_under_50_carry_a_risk_condition` (R2-5): 000192 (age 43) and 000196 (age 23) carry Z23 only
+- `test_r2_6_cane_rows_under_40_list_only_injury_diagnoses` (R2-6): the walking-cane rows from age 18 list M2550 and M5450 with injuries
+- `test_r2_6_clean_cane_claims_under_40_carry_an_injury` (R2-6): 000079 (age 23) and 000102 (age 23) carry M2550 only
+- `test_load_scenario_table_has_a_story_column` (LOAD): the header has no `story` column
+- `test_load_scenario_table_has_at_most_40_rows` (LOAD): 96 rows; the limit is 40
+- `test_load_no_scenario_row_lists_more_than_8_diagnosis_codes` (LOAD): 39 rows list more than 8 diagnosis codes
+
+Notes for the data cell:
+
+1. R2-1 and R2-6 conflict as the review writes them. R2-6 proposes `M2550|M5450` from age 50, but R2-1 allows only lower-limb codes on walking aids, and M2550 and M5450 are not lower-limb. The R2-1 tests follow R2-1; the R2-6 tests check only the age-and-injury rule.
+2. The screening set is G0121, G0101, Q0091 and every procedures_fictional.csv code whose description says "screening" (10 codes today). Read that way, the 365-day rule fails for 14 members, more than the review's examples.
+3. R2-7 to R2-10 (low) are not tested.
+4. The R1 suite (`tests/data/test_data_review_r1.py`) now passes 19 of 19 on the regenerated data. The "Data review R1" section above records its red state at the time it was written.
