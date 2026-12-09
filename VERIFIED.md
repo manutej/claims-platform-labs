@@ -71,3 +71,29 @@ the orchestrator rulings recorded in their own commits. Final: acceptance + test
 `./lab test` green, determinism and xlang 16/16. Frequency re-check: no clean-vs-clean repeat of any preventive
 service; the 5 repeats all involve a planted edge case. R3's reviewer judged no round 4 needed after R3-1.
 Still open: reproduce the CMS fetch byte-for-byte from an empty cache (R1 F-14), not run here.
+
+## Wave 2: the five parts (red, rulings, green, fresh verifiers)
+
+Command: `./lab test` (pytest, `./mvnw -o -q verify`, `libs/xlang-check/check.sh`), exit 0. Python 106 passed, 0 failed,
+0 skipped; Java 43 run, 0 failed, 0 errors, 0 skipped; xlang 16 of 16 byte-equal. Budget: 1556 of 5000 lines
+(intake 177/450, coding 217/650, audit 141/300, edits 263/550, adjudication 407/750).
+
+| Lane | Red (tests) | Green (product) | Fresh verifier, planted faults | Verdict |
+|---|---|---|---|---|
+| intake | c9756b4, follow-up a3ce2e7 | 9f6d9c3, 7e79575 | 10 of 10 caught; 3 should-fix gaps closed by follow-up tests | PASS |
+| coding | 052ad15, follow-up 72555de | phase A 528d121 (F1 start), phase B 6a4794a, ccd677e | round 1: 10 of 12 (FAIL); round 2: 16 of 16 | PASS |
+| audit | 7cca4ff, follow-up in f439af7 | ac51ee7, 758422b | round 1: 13 of 16 (FAIL); round 2: 11 of 11 | PASS |
+| edits | 65daa47 | 489b43d | 10 of 10 | PASS |
+| adjudication | 8f262ee, dc7d0f8 | ddaf0f0, this commit | 9 of 10 (loopback bind missed; test added, seen red) | PASS |
+
+Every green ran with its lane's tests unchanged from the red revision (checked with `git diff` on the test paths).
+Rulings: `spec/WAVE2-RULINGS.md` R-1 to R-40 plus the orchestrator notes at its end. Tags `lab/F1-start-candidate`
+(528d121) and `lab/F1-solution-candidate` (ccd677e) are local only.
+
+Not verified, and open:
+- One coding re-verifier's broad grep touched lines of `spec/MUTATIONS.md`; it reports it used none. Wave 4's
+  mutation cells are unaffected, but the next verifier brief should exclude the file from searches.
+- `acceptance/test_audit.py::test_aud1` is one large test, so only its first failing check reports (should-fix for wave 5).
+- Owner may overrule R-21 (rendering NPI selects the network) and R-25 (column-two by table membership).
+- P-3 replay against INT-2's first-duplicate rule is open for wave 3.
+- Intake house style (§8) is planted in cell 5.5, not yet.

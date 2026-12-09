@@ -213,3 +213,5 @@ No ASK: no law conflicted with a test.
   seconds" message. Not observed, because case 1 stops the method first.
 - Result: 1 run, 1 failure, 0 errors (`./mvnw -o -B -pl parts/adjudication -am verify -Dtest=HttpMainArgsTest
   -Dsurefire.failIfNoSpecifiedTests=false`). No product code changed; nothing committed.
+
+Follow-up (ASK 8, R-1): `HttpMain.parseArgs` makes an unknown flag, a flag with no value or a non-numeric port exit 2 with the flag named on stderr; `HttpMainArgsTest` passes, module 12 of 12, xlang 16/16, budget `parts/adjudication 407 / 750`.
