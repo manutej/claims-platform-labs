@@ -1,0 +1,17 @@
+{
+  "id": "B7",
+  "title": "Claim content in the intake log",
+  "minutes": 25,
+  "language": "python",
+  "plant": "start.patch",
+  "pytest": [
+    "acceptance/test_global.py::test_g4_canary_values_never_reach_logs",
+    "parts/intake"
+  ],
+  "maven": [],
+  "extra": [
+    "grep -rliE 'canary|ZZM[0-9]{9}' parts/intake/tests --include='*.py' | grep -q ."
+  ],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/"],
+  "max_files": 2
+}

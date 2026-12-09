@@ -1,0 +1,12 @@
+diff --git a/parts/intake/src/claims_intake/dedupe.py b/parts/intake/src/claims_intake/dedupe.py
+index aed3831..b769895 100644
+--- a/parts/intake/src/claims_intake/dedupe.py
++++ b/parts/intake/src/claims_intake/dedupe.py
+@@ -14,7 +14,6 @@ def duplicate_key(claim: dict[str, Any], line: dict[str, Any]) -> Key:
+         claim["rendering_npi"],
+         line["dos"],
+         line["procedure"],
+-        tuple(line["modifiers"]),
+         line["units"],
+         line["billed_cents"],
+     )

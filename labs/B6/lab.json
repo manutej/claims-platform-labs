@@ -1,0 +1,17 @@
+{
+  "id": "B6",
+  "title": "Second side rejected as duplicate",
+  "minutes": 25,
+  "language": "python",
+  "plant": "start.patch",
+  "pytest": [
+    "acceptance/test_intake.py::test_int2_duplicate_key_includes_modifier_and_provider",
+    "acceptance/test_pipeline.py::test_p1_conservation",
+    "acceptance/test_pipeline.py::test_p2_control_totals",
+    "acceptance/test_pipeline.py::test_p3_replay_matches_golden",
+    "parts/intake/tests/test_cli_smoke.py"
+  ],
+  "maven": [],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/"],
+  "max_files": 1
+}
