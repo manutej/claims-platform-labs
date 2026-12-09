@@ -7,12 +7,13 @@ from typing import Any
 
 from claims_contract.canonical import normalize_code
 
-_AMOUNT = re.compile(r"^[0-9]+(\.[0-9]{1,2})?$")
+_AMOUNT = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
+_SHAPE = re.compile(r"[0-9]+(\.[0-9]+)?")  # claim-input.schema.json net.value pattern; fullmatch, never `$`
 
 
 def to_cents(text: str) -> int | None:
     """INT-3 and G-2: decimal text with at most two decimals becomes integer cents exactly; anything else is None."""
-    if not isinstance(text, str) or not _AMOUNT.match(text):
+    if not isinstance(text, str) or not _AMOUNT.fullmatch(text):
         return None
     whole, _, fraction = text.partition(".")
     return int(whole) * 100 + int(fraction.ljust(2, "0") or "0")
@@ -23,6 +24,8 @@ def _first_code(concept: dict[str, Any]) -> str:
 
 
 def _parse_line(item: dict[str, Any], dx: list[int]) -> dict[str, Any]:
+    if not _SHAPE.fullmatch(str(item["net"]["value"])):
+        raise ValueError("net.value is not decimal text")
     modifiers = sorted(_first_code(m) for m in item.get("modifier", []))  # CON-2: sorted array
     return {
         "line": item["sequence"],
@@ -45,6 +48,8 @@ def parse_claim(raw: dict[str, Any]) -> dict[str, Any]:
         {"seq": d["sequence"], "raw": _first_code(d["diagnosisCodeableConcept"])}  # CON-2: raw is never rewritten
         for d in raw["diagnosis"]
     ]
+    if not raw["item"]:
+        raise ValueError("a claim needs at least one line")
     dx = sorted(d["seq"] for d in diagnoses)
     return {
         "schema_version": "1.0",

@@ -22,7 +22,7 @@ def duplicate_key(claim: dict[str, Any], line: dict[str, Any]) -> Key:
 
 def is_duplicate(claim: dict[str, Any], seen: set[Key]) -> bool:
     """INT-2: refused only when every line matches a line of a claim already accepted in this run."""
-    return all(duplicate_key(claim, line) in seen for line in claim["lines"])
+    return bool(claim["lines"]) and all(duplicate_key(claim, line) in seen for line in claim["lines"])
 
 
 def remember(claim: dict[str, Any], seen: set[Key]) -> None:

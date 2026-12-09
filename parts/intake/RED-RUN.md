@@ -123,3 +123,18 @@ is changed.
 - **Finding 3, zero-line claim** `test_zero_line_claim_is_an_input_shape_error_not_a_duplicate`: red on the current code: `AssertionError: R-1: a zero-line claim must exit 1 (input shape), got 0`. The claim-input schema has `item` minItems 1, so the record is not a shape-valid input, and R-1 says that exits 1. No law ID covers a shape error. The test asserts only that the claim is not refused as INT-2 (the `all([])` result) and that the run exits 1. ASK: owner to say whether a shape error should be a G-6 reject with a law, or stay an exit-1 error.
 
 Lint: `mypy --strict` and `ruff check` are clean on `acceptance/test_intake.py`. G-3 (`acceptance/test_global.py`): 3 passed.
+
+## Green run, verifier follow-up
+
+Command: `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_intake.py parts/intake -q`
+
+Counts: collected 8, passed 8, failed 0, skipped 0. `mypy --strict parts/intake/src` and `ruff check parts/intake/src`: clean.
+Budget (`bun tools/budget.ts`): parts/intake 177 / 450 lines.
+
+Lines changed (only `parts/intake/src/claims_intake`, +8 -3):
+- `parse.py`: `_AMOUNT` loses `^`/`$` and `to_cents` uses `fullmatch`; new `_SHAPE` (schema `net.value` pattern, `fullmatch`)
+  makes `_parse_line` raise `ValueError` for text like "185.00\n"; `parse_claim` raises `ValueError` for an empty `item`.
+  Both reach the existing handler in `cli.run`: exit 1, stderr names the input line number only, nothing written (R-1, G-4).
+- `dedupe.py`: `is_duplicate` returns `bool(claim["lines"]) and all(...)`, removing the `all([])` INT-2 cause.
+
+Test, contract, data and spec files are unchanged by this lane (`git diff HEAD` on them is empty).
