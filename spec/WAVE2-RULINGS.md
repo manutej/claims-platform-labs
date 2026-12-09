@@ -440,3 +440,8 @@ Every lane re-runs its red command after these edits and updates its `RED-RUN.md
   are measured once. `BUILD-PLAN.md` row 2.7 to 2.9 ("house style from the start") is superseded by this note.
 - **R-37.** The `contracts/FHIR-MAPPING.md` note on `lines[].dx` is updated by the orchestrator (the green cell may
   not touch contracts).
+- **Intake verifier follow-up ASKs (both answered by R-1 and the input schema).** A claim with zero lines fails
+  `claim-input.schema.json` (`item` has `minItems: 1`), and `"185.00\n"` fails the `net.value` pattern
+  `^[0-9]+(\.[0-9]+)?$` (a JSON Schema pattern is ECMA-262, where `$` matches only at the end of the input). Both are
+  therefore "an input line that is not a record of the stage's input shape": exit 1, and nothing is written for that
+  claim. Python's `re` `$` also matches before a trailing newline, so the parser must use `fullmatch` or `\Z`.
