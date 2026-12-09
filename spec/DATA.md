@@ -401,3 +401,57 @@ Data review R2 (`spec/DATA-REVIEW-R2.md`), applied in the same table and generat
 - §3 `reason_codes.csv`: the `law` column names the law that owns the wording; COD-2 refusals use `CODE-010` (R-3). `PLAN-145` is written with law `ADJ-2` (R-19).
 - §3 `procedures_fictional.csv`: `effective_date` and `termination_date` are INT-3's `added` and `terminated`; the HCPCS column `effective` is not read (R-9).
 - ONTOLOGY ADJ-4's examples now use members `ZZM000000013` and `ZZM000000016` as built (R-23).
+
+### 10.1 Wave 3: the goldens in `data/expected/` (rulings W3-3, W3-5; cells 3.2, 3.4, 3.7)
+
+Six files, all generated, none written by hand. Regenerate and check:
+
+```
+./lab run pipeline && bun tools/gen-expected.ts      # rewrite the six files
+./lab run pipeline && bun tools/gen-expected.ts --check   # fail if a committed file differs from a fresh run
+```
+
+`tools/gen-expected.ts` is a build-side tool like `gen-fixtures.ts` (bun; learners never run it). It reads the `out/`
+files that `./lab run pipeline` wrote, and calls `./lab run edits` and `./lab run adjudication` for the appeal claims.
+The same code on the same fixtures gives the same bytes; changing a stage or a table means regenerating, then reading the diff.
+
+| File | Shape | Read by |
+|---|---|---|
+| `coded.jsonl` | the coding stage's output for the batch: 215 coded-claim records, canonical JSON, input order | S-2 (`S2CodingToEditsTest`) |
+| `adjudicated.jsonl` | the adjudication stage's output for the batch: 215 adjudicated-claim records, input order | S-4, appeals |
+| `readjudicated.jsonl` | the adjudication stage's output for the corrected appeal claims (W3-3), one record per appeal that carries correcting evidence, in appeal order | S-4, appeals |
+| `pipeline.jsonl` | every audited claim (215) plus every reject (21), one canonical line each, sorted as text | P-3 |
+| `counts.json` | `{"claims_in", "intake": {in, out, rejected}, "coding": {in, out, rejected}, "edits": {in, out, denied_lines}, "adjudication": {in, out, denied_lines}, "audit": {in, out, findings}}` | P-1 |
+| `control-totals.json` | `{"plan": T, "members": {member_id: T}}` where `T` is `{billed_cents, paid_cents, PLAN_cents, MEMB_cents}` summed over lines | P-2 |
+
+The two JSON files are written with sorted keys and two-space indentation, so a diff reads well. `audit.findings` counts
+the findings written on claims (a finding is written on every claim in its evidence, AUD-2), not distinct findings.
+
+**`readjudicated.jsonl` input.** For each distinct appeal in `appeals.jsonl` the generator takes the claim as coding wrote it
+and applies the one correction the evidence names: `proof_of_receipt_date` becomes the claim's `received_date`;
+`units_correction` becomes the appealed line's `units` (billed amount unchanged); `pos_correction` becomes its `pos`;
+`coverage_correction` becomes the member's `coverage_end` in a copy of `data/plan` under `out/` (coverage is a plan
+table, not a claim field). The corrected claim then runs through the real edits and adjudication stages. An appeal with a
+`note` only has nothing to correct and writes no record. This is not the appeals decision (APL-1, APL-2): a dismissed appeal
+(APL-0011, day 181) still has a corrected claim, which appeals ignores. Two results to know: claim 141's corrected line
+pays 0 with no denial (the member share takes the whole allowed amount: a deductible, not a denial), and claim 236 stays
+denied after the correction, because `units_correction` 6 fixes line 1 but the three lines still total 14 units against a limit
+of 6 (EDT-3 sums across lines).
+
+**Counts against the design targets in section 4.** Observed with `./lab run pipeline` at the revision in
+`acceptance/GREEN-RUN-W3.md`; nothing in the data was changed to reach a target.
+
+| Count | Design target | Observed | Difference |
+|---|---:|---:|---|
+| Claims in | 236 | 236 | none |
+| Intake rejects | 9 | 9 | none (INT-1 3, INT-2 2, INT-3 4, as in the edge-case table) |
+| Coding rejects | 12 | 12 | none (COD-2 3, COD-3 4, COD-4 2, COD-5 3) |
+| Claims reaching edits, adjudication, audit | 215 | 215 | none |
+| Audit findings | 2 | 9 | the target counts distinct findings (2: one `bypass-saturation`, one `units-ceiling`); `counts.json` counts findings written on claims, and AUD-2 writes each finding on every claim in its evidence: 6 + 3 = 9 |
+| Edit-denied lines | no target | 13 | the 10 edge claims of EDT-1 (3), EDT-2 (2), EDT-3 (5) hold 13 denied lines, because EDT-3 denies every line of the code that is over its limit (8 lines on 5 claims) |
+| Adjudication-denied lines | no target | 18 | the 13 above plus ADJ-1 (2), ADJ-2 (1), ADJ-4 (2), one line each |
+
+The audit difference is a difference in what is counted, not a product bug: both findings are the two the data was built to
+carry (provider `1900000028`, 6 of 6 column-two claims with `XS`, and three `ZZ310` claims over the limit), and the twin providers
+stay clean. If the design wants the number 2 in `counts.json`, P-1 must count distinct findings; that changes the test, which
+is a decision for the owner (see `acceptance/GREEN-RUN-W3.md`, ASK 2).

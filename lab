@@ -12,7 +12,8 @@ usage: lab <command>
   setup            install everything (needs network), then run doctor
   doctor           check python 3.12+, uv, java 21, wrapper, venv
   test             run all tests, offline
-  run <part>       run a part or the pipeline (after wave 2)
+  run <stage> [flags]  run intake, coding, edits, adjudication or audit; flags go to the stage
+  run pipeline     run all five over data/fixtures/claims.jsonl into out/
   check <ID>       check one exercise (after wave 4)
   catchup <ID>     jump to an exercise start state (after wave 4)
   solution <ID>    show the reference solution (after wave 4)
@@ -66,13 +67,55 @@ cmd_test() {
   # shellcheck disable=SC2086
   step env UV_OFFLINE=1 uv run --frozen pytest -q $PY_MEMBERS tests/data || rc=1
   step ./mvnw -o -q verify || rc=1
+  step env UV_OFFLINE=1 uv run --frozen pytest -q acceptance || rc=1
   step sh libs/xlang-check/check.sh || rc=1
   return $rc
 }
 
+# Java stages run over the built classes, offline (ARCHITECTURE section 4). Build output goes to stderr: stdout is data.
+build_java() {
+  [ -n "$JAVA_BUILT" ] && return 0
+  ./mvnw -o -q -B -pl parts/edits,parts/adjudication -am compile >&2 || return 1
+  [ -f libs/contract-java/target/xlang.cp ] || ./mvnw -o -q -B -pl libs/contract-java dependency:build-classpath \
+    -Dmdep.outputFile=target/xlang.cp >&2 || return 1
+  JAVA_BUILT=1
+}
+
+# run_stage <stage> [flags]: records on stdin, records on stdout.
+run_stage() {
+  stage=$1; shift
+  case $stage in
+    intake|coding|audit) env UV_OFFLINE=1 uv run --frozen "claims-$stage" "$@" ;;
+    edits|adjudication)
+      build_java || return 1
+      cls=$(printf '%s' "$stage" | cut -c1 | tr a-z A-Z)$(printf '%s' "$stage" | cut -c2-)
+      java -cp "parts/edits/target/classes:parts/adjudication/target/classes:libs/contract-java/target/classes:$(cat libs/contract-java/target/xlang.cp)" \
+        "lab.claims.$stage.${cls}Cli" "$@" ;;
+  esac
+}
+
+# stage_to <in> <out> <stage> [flags]: one pipeline step, printed like step.
+stage_to() {
+  in=$1; out=$2; shift 2
+  echo "+ ./lab run $* < $in > $out"
+  [ -n "$LAB_DRY_RUN" ] || run_stage "$@" < "$in" > "$out"
+}
+
+cmd_pipeline() {
+  [ -n "$LAB_DRY_RUN" ] || { mkdir -p out && : > out/rejects.jsonl || return 1; }
+  stage_to data/fixtures/claims.jsonl out/claim.jsonl intake --profile fictional --reference data --rejects out/rejects.jsonl || return 1
+  stage_to out/claim.jsonl out/coded.jsonl coding --reference data --rejects out/rejects.jsonl || return 1
+  stage_to out/coded.jsonl out/edited.jsonl edits --plan data/plan || return 1
+  stage_to out/edited.jsonl out/adjudicated.jsonl adjudication --plan data/plan || return 1
+  stage_to out/adjudicated.jsonl out/audited.jsonl audit --plan data/plan
+}
+
 cmd_run() {
-  echo "usage: lab run <part|pipeline>   (no parts exist yet; available after wave 2)" >&2
-  return 2
+  case $1 in
+    pipeline) cmd_pipeline ;;
+    intake|coding|edits|adjudication|audit) run_stage "$@" ;;
+    *) echo "usage: lab run <intake|coding|edits|adjudication|audit> [flags] | lab run pipeline" >&2; return 2 ;;
+  esac
 }
 
 known_id() {
