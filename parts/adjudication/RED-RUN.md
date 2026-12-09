@@ -199,3 +199,17 @@ No ASK: no law conflicted with a test.
 
 - Should `HttpMain.main` exit 2 on an unpaired trailing argument, as R-1 does for the stage CLIs? Owner to rule. Until then,
   the behaviour is untested and the code silently ignores the argument.
+
+## ASK 8 test (HttpMain arguments; WAVE2-RULINGS ruled at 32bb30d)
+
+- New test: `HttpMainArgsTest.unknownFlagAndFlagWithoutValueAreUsageErrorsThatNameTheFlag`. It runs `HttpMain.main` in a
+  child JVM (`System.exit` cannot kill the test JVM), so nothing is needed at compile time.
+- Case 1, `--plan DIR --bogus 1`: expected exit 2 with `--bogus` on stderr. Red now: the exit code is 2, but
+  `HttpMain.main` prints nothing, so the failure is `ASK 8 / R-1: stderr names the unknown flag --bogus; ... ==> expected:
+  <true> but was: <false>`.
+- Case 2, `--plan DIR --port`: expected exit 2 with `--port` on stderr. Not reached in this run, because case 1 failed first.
+  Expected red on the current code: the loop `i + 1 < args.length` skips the unpaired `--port`, so the server starts on 8080
+  and never exits. The child is destroyed after 20 seconds and the exit-2 check fails with the "did not exit within 20
+  seconds" message. Not observed, because case 1 stops the method first.
+- Result: 1 run, 1 failure, 0 errors (`./mvnw -o -B -pl parts/adjudication -am verify -Dtest=HttpMainArgsTest
+  -Dsurefire.failIfNoSpecifiedTests=false`). No product code changed; nothing committed.
