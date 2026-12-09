@@ -198,8 +198,9 @@ Order: a claim's date of service for coding is its earliest line DOS. Checks run
 diagnoses by `seq`, then COD-4, then COD-5 by `seq`); the first refusal rejects the claim with that one law.
 
 ### COD-1 Canonicalise a code without losing a character
-- **Law**: `normalize(raw)` trims, upper-cases and removes one dot. It removes nothing else and never shortens. The
-  result is 3 to 7 characters; a placeholder `X` and a 7th character are data.
+- **Law**: `normalize(raw)` trims, upper-cases and removes one dot. It removes nothing else and never shortens. A valid
+  code is 3 to 7 characters; a placeholder `X` and a 7th character are data. Text of any other length is returned
+  as it is and is billable in no release, so COD-2 refuses it (wave 2, coding ASK 7).
 - **Why**: "Codes may be 3, 4, 5, 6 or 7 characters" [S1]; "the X must be used" [S3]; a code with an applicable 7th
   character "is considered invalid without" it [S2, S4].
 - **Yes**: `s72.001a` gives `S72001A`; `T36.0X1A` gives `T360X1A`; `W01.0XXA` gives `W010XXA`.
@@ -221,7 +222,8 @@ diagnoses by `seq`, then COD-4, then COD-5 by `seq`); the first refusal rejects 
 
 ### COD-3 Validity is a function of (code, date of service)
 - **Law**: the release is chosen by `registry.release_for(dos)`, where a release is in force from its effective date
-  until the next release's. Releases are rows in `releases.json`, not code. Every cache is keyed by (code, release ID).
+  until the next release's. Releases are rows in `releases.json`, not code. Every cache is keyed by release (its ID or
+  its table file), never by code alone.
   The result is the same whatever order claims arrive in. A DOS before the first release's effective date has no
   release: `release_for` returns `None` and the code is refused with `COD-3`.
 - **Why**: [S15, S16, S64]; measured FY2026 to FY2027 difference: 190 billable codes added, 30 removed.
