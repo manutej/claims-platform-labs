@@ -84,3 +84,25 @@ is an `AssertionFailedError`.
   which is an assertion.
 - Failures by class: Edt1PtpTest 7 of 7, Edt2ModifierTest 5 of 5, Edt3MueTest 7 of 7, EditsCliSmokeTest 1 of 1.
   The skeleton `VersionTest` passes (1 of 1). Total 20 failed, 21 collected.
+
+## Green run
+
+**Command:** `./mvnw -o -q -pl parts/edits -am verify` (exit 0, quiet).
+
+**Revision:** HEAD 9f6d9c3 with the product code uncommitted on top (red revision 65daa47). Nothing committed by this pass.
+
+**Counts:** collected 21, passed 21, failed 0, errors 0, skipped 0 (Edt1PtpTest 7, Edt2ModifierTest 5, Edt3MueTest 7,
+EditsCliSmokeTest 1, VersionTest 1). No test, acceptance, spec, data or contract file was edited by this pass.
+
+**Other gates:** `sh libs/xlang-check/check.sh` passes (16 of 16 examples byte-equal). `./lab test`: Python 106 passed;
+the only Java failures are the adjudication lane's red tests (not built yet), none in edits.
+
+**Budget:** `bun tools/budget.ts`: `parts/edits 263 / 550`, total 1154 / 5000 at the time of the run; passes.
+
+**Code map** (each decision is one method under 40 lines, law ID in its Javadoc): `PtpTable` (EDT-1 active window,
+EDT-2 bypass list), `PtpEdit` (EDT-1/EDT-2 verdict and label), `MueTable` (`limitFor`, EDT-3), `MueEdit` (EDT-3 sums),
+`EditsCli` (R-14 `editClaim`, R-15 CLI, R-35 order, R-38 `TABLES_VERSION`), `PlanCsv` (table reader).
+
+**Decisions not fixed by a ruling (no test or law conflict, so no ASK):** `MueTable.limitFor` ignores `dos` because
+`unit_limits.csv` has no dates. When one column-two line has several column-one partners, the denial stands if any
+pairing is not lifted by a bypass.
