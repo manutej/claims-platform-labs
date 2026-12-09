@@ -1,10 +1,17 @@
 # RED run: Wave 3, cell 3.7 (G-2 Python half, G-6, P-1, P-2, P-3)
 
-Revision: HEAD `89accca` when this record was finalized. HEAD moved during the run as other work committed (it was
-`7c12020` at the first check, then `3f7b07f`, `d58ff56` (intake keeps the lowest claim ID, W3-1 green), `594cc64`,
-`205dcd9`). Commit `89accca` is a WIP snapshot by another process; it contains `acceptance/test_pipeline.py` exactly
-as written here. No commit was made by this cell. No product code, data or spec file was changed. Other cells' files
-in `acceptance/` (`test_global.py`, `test_seams.py`) were not touched.
+Revision: HEAD `3cba37f` when this record was finalized. Earlier runs were at `7c12020`, `3f7b07f`, `d58ff56`,
+`594cc64`, `205dcd9` and `89accca`, as other cells committed. `acceptance/test_pipeline.py` is tracked in `89accca`, a
+WIP snapshot by another process, and is unchanged since then except for the amendment in this record. No commit was
+made by this cell. No product code, data or spec file was changed. Other cells' files in `acceptance/` were not touched.
+
+## Amendment (ruling W3-5, coordinator message)
+
+- P-3: faketime removed. The forced leg runs the Python stages under the RUNNER shim at 2031-01-01 (the same shim as
+  `acceptance/test_global.py`, copied and marked "keep identical"). The Java stages are not clock-forced (G-1's source
+  scan, W3-4). Replays: sorted by claim ID, reverse claim ID, sorted by (earliest line DOS, claim ID), and forced 2031.
+- G-6: audit findings checked for a refusing law and a rule name only; no reason code.
+- `./lab run pipeline` TODO added at the top of `test_pipeline.py`; `_run` is kept until the green cell provides it.
 
 ## Commands and counts
 
@@ -14,15 +21,24 @@ in `acceptance/` (`test_global.py`, `test_seams.py`) were not touched.
 | same command, `PYTHONPATH=<scratch>/plant/A` (cent lost in audit) | 5 | 1 | 4 | 0 |
 | same command, `PYTHONPATH=<scratch>/plant/B` (coding drops claim 5) | 5 | 1 | 4 | 0 |
 | same command, `PYTHONPATH=<scratch>/plant/C` (COD-4 reason `CODE-099`) | 5 | 1 | 4 | 0 |
+| same command, `PYTHONPATH=<scratch>/plant2/E` (audit rule names upper-cased) | 5 | 1 | 4 | 0 |
+| `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_pipeline.py::test_g6_conservation_and_law_on_every_refusal` with plant2/E | 1 | 0 | 1 | 0 |
 | `UV_OFFLINE=1 uv run --frozen mypy --strict acceptance/test_pipeline.py` | clean | | | |
 | `UV_OFFLINE=1 uv run --frozen ruff check acceptance/test_pipeline.py` | clean | | | |
 
-`<scratch>` is `/tmp/claude-0/s/049810690580/scratchpad`. Each plant is a copy of one stage's package with one line
-changed, loaded by `PYTHONPATH`, so the repository is untouched. The Java stages are built offline by the helper
+`<scratch>` is `/tmp/claude-0/s/049810690580/scratchpad`. Each plant copies one stage package with one change, loaded
+through `PYTHONPATH`, so the repository is untouched. Java is built offline by the helper
 (`./mvnw -o -q -pl parts/edits,parts/adjudication -am compile`, then the `xlang.cp` classpath).
 
-Observed stage counts on current code, from one run of the helper. These are observations for the green cell to
-compare with, not expected values:
+Replay legs, checked with the test's own helpers outside pytest (the golden is missing, so the test stops first):
+
+| Plant | Reverse claim-ID replay equals default | Forced 2031 replay equals default |
+|---|---|---|
+| none (current code) | True | True |
+| plant2/W: W3-1 reverted, intake decides in input order | **False** | True |
+| plant2/D: coding reads the clock (`date.today()` >= 2031 codes against FY2026) | True | **False** |
+
+Observed stage counts on current code. These are observations for the green cell to compare with, not expected values:
 
 | Stage | In | Out | Refused or denied |
 |---|---:|---:|---|
@@ -32,62 +48,38 @@ compare with, not expected values:
 | adjudication | 215 | 215 | 18 denied lines |
 | audit | 215 | 215 | 9 findings on 9 claims (6 EDT-2 bypass-saturation, 3 EDT-3 units-ceiling) |
 
-Against DATA.md §4 design targets (236, 9, 12, 215, 2 audit findings), every count matches except audit findings:
-9 observed against 2 targeted. Per DATA.md §4 this is a finding for the data review; it has not been edited away.
+Against DATA.md §4 design targets (236, 9, 12, 215, 2 audit findings), every count matches except audit findings
+(9 observed, 2 targeted). Per DATA.md §4 this is a data-review finding; it has not been edited away.
 
 ## Each test, with its red reason
 
-Current code (the first column is the only run that matters for "seen red"; the plant columns show the test is not
-vacuous).
-
-| Test | Current code | Plant A: cent lost | Plant B: claim 5 dropped | Plant C: reason `CODE-099` |
-|---|---|---|---|---|
-| `test_p1_conservation` | FAIL: `data/expected/counts.json does not exist yet` | same missing file | FAIL: `P-1 coding: 227 in, 214 out, 12 refused; not accounted for: ['CLM-2026-000005']` | missing file |
-| `test_p2_control_totals` | FAIL: `data/expected/control-totals.json does not exist yet` | FAIL: `P-2: billed 2922503 != paid 747417 + PLAN 897280 + MEMB 1277716` (identity, before the golden check) | missing file | missing file |
-| `test_p3_replay_matches_golden` | FAIL: `data/expected/pipeline.jsonl does not exist yet` | missing file | missing file | missing file |
-| `test_g2_every_line_balances` | PASS (see note) | FAIL: `G-2: 90 line(s) do not balance to the cent` | PASS | PASS |
-| `test_g6_conservation_and_law_on_every_refusal` | PASS (see note) | PASS | FAIL: the P-1 identity message (coding) | FAIL: `G-6: reject CLM-2026-000006 reason 'CODE-099' is not in reason_codes.csv` |
+| Test | Current code | Plant A: cent lost | Plant B: claim 5 dropped | Plant C: reason `CODE-099` | Plant E: rule upper-cased |
+|---|---|---|---|---|---|
+| `test_p1_conservation` | FAIL: `data/expected/counts.json does not exist yet` | missing file | FAIL: `P-1 coding: 227 in, 214 out, 12 refused; not accounted for: ['CLM-2026-000005']` | missing file | missing file |
+| `test_p2_control_totals` | FAIL: `data/expected/control-totals.json does not exist yet` | FAIL: `P-2: billed 2922503 != paid 747417 + PLAN 897280 + MEMB 1277716` (identity, before the golden check) | missing file | missing file | missing file |
+| `test_p3_replay_matches_golden` (changed) | FAIL: `data/expected/pipeline.jsonl does not exist yet` | missing file | missing file | missing file | missing file |
+| `test_g2_every_line_balances` | PASS (see note) | FAIL: `G-2: 90 line(s) do not balance to the cent` | PASS | PASS | PASS |
+| `test_g6_conservation_and_law_on_every_refusal` (changed) | PASS (see note) | PASS | FAIL: the P-1 identity message (coding) | FAIL: `G-6: reject CLM-2026-000006 reason 'CODE-099' is not in reason_codes.csv` | FAIL: `G-6: finding on CLM-2026-000017 lacks a refusing law or a rule name` |
 
 Note on the two passes: G-2 and G-6 are properties of the current pipeline, so on unchanged code they pass. Each is
-shown red above on a planted fault, which is the proof that it can fail.
+shown red above on a planted fault. The changed G-6 is red on plant E for its stated reason (the rule name), and the
+changed P-3 is red on the missing golden. P-3's reverse and forced legs are shown red on plants W and D through the
+replay check above. Through pytest they are not shown red, because the golden check stops P-3 first.
 
-Not shown red: the forced-date replay itself. P-3 fails on the missing golden first, and the forced run needs
-`faketime`, which is not installed (ASK 1). A planted clock read in coding has therefore not been run.
+## ASKs (status after ruling W3-5)
 
-Replay check on current code, not a golden: the claim-ID-sorted and DOS-sorted inputs each give the same set of 236
-records as the default input (215 audited plus 21 refusals). See ASK 6 for what this does and does not exercise.
-
-## ASKs
-
-1. **Forced clock for P-3.** The forced-date replay needs `faketime` on PATH, fixing the clock at 2031-01-01 for every
-   stage. It is not installed here. An attempt to install it was refused by the permission system, so it was not
-   installed, and the forced run is unverified. The owner must decide: add libfaketime to setup, or choose another
-   mechanism. The exact invocation (`faketime -f "@2031-01-01 12:00:00"`) and whether libfaketime fixes the clock the
-   JVM reads are both unverified.
-2. **No pipeline runner.** `./lab run pipeline` is a stub (`cmd_run` in `lab`: "no parts exist yet"). `_run` in
-   `test_pipeline.py` calls the five stage CLIs in turn. Green must provide `./lab run pipeline`; `_run` can then call
-   it without changing any expected value. Also: `./lab test` does not run `acceptance/`, so the owner must say where
-   P-1 to P-3 run.
-3. **Test location for G-2 and G-6.** ONTOLOGY.md names `acceptance/test_global.py` for both. The brief says
-   `test_global*.py` belongs to other cells, and `test_global.py` already has another cell's uncommitted change. So
-   the two functions are in `acceptance/test_pipeline.py` under the exact names. Owner: amend those two Test fields,
-   or move the functions when cell 3.5 or 3.6 has finished.
-4. **Reason code on audit findings (G-6).** G-6 requires a reason code on each audit finding.
-   `contracts/audited-claim.schema.json` gives findings only `rule`, `law` and `evidence`. The test checks the law
-   only. Owner: add a reason field (a contract change) or amend G-6.
-5. **Golden shapes are not defined by the spec.** `counts.json`, `control-totals.json` and `pipeline.jsonl` have no
-   shape in the spec. The test defines them as follows, and the owner should confirm before green generates them:
-   - `counts.json`: `{"claims_in", "intake", "coding", "edits", "adjudication", "audit"}`, with the per-stage counts
-     shown in the table above.
-   - `control-totals.json`: `{"plan": {billed_cents, paid_cents, PLAN_cents, MEMB_cents}, "members": {id: {the same}}}`.
-   - `pipeline.jsonl`: the audited claims and every refusal, one canonical line each. The test compares sorted lines,
-     so the file's own order is not tested. Refusals are included on purpose.
-6. **Replay coverage (P-3).** The law does not give a tie-break for "sorted by DOS"; the test uses (earliest line DOS,
-   claim ID). The claim-ID replay is the identity on the committed fixture, which is already in ID order. The DOS
-   replay does not reorder any duplicate pair, since duplicates share a DOS. So P-3 does not currently exercise INT-2
-   order dependence. A reversed-ID replay would, but it is not in the law text and has not been added.
-7. **Audit findings: 9 observed against 2 targeted** (see the counts section). Data review item.
-8. **Java stage invocation.** The part jars (`edits-0.1.0.jar`, `adjudication-0.1.0.jar`) have no `Main-Class`, and
-   `ARCHITECTURE.md` §4 names `edits.jar` and `adjudication.jar`. The helper therefore runs `java -cp` over
-   `target/classes` and `xlang.cp`. Owner: align §4 with the build, or add a `Main-Class`.
-9. **Other cells.** G-2's Java half and the S-seam and G-1 and G-5 tests belong to other cells. Nothing here covers them.
+1. **Forced clock (P-3). Resolved by W3-5.** No faketime; the Python stages run under RUNNER. Open point: the forced
+   leg is checked by the replay check above, not by pytest, until the golden exists.
+2. **Pipeline runner. Open for the green cell.** `./lab run pipeline` is still a stub; `_run` calls each stage CLI in
+   turn, with a TODO at the top of the file. W3-5 says the green cell adds `./lab run pipeline` and an `acceptance/`
+   step in `./lab test`.
+3. **Test location for G-2 and G-6. Resolved by W3-5.** Both live in `acceptance/test_pipeline.py`; ONTOLOGY.md now says so.
+4. **Reason code on findings. Resolved by W3-5.** Findings carry law and rule only; the test checks that.
+5. **Golden shapes. Accepted by W3-5.** `counts.json`: `{"claims_in", "intake", "coding", "edits", "adjudication",
+   "audit"}`. `control-totals.json`: `{"plan": {billed_cents, paid_cents, PLAN_cents, MEMB_cents}, "members": {id: same}}`.
+   `pipeline.jsonl`: audited claims plus every refusal, one canonical line each, compared as sorted lines.
+6. **Replay coverage. Resolved by W3-5.** Reverse claim-ID replay added, which exercises INT-2 order independence
+   (plant W). The DOS sort breaks ties by claim ID.
+7. **Audit findings: 9 observed against 2 targeted.** Explained in this record; taken up by review 3.8.
+8. **Java invocation. Resolved by W3-5.** `./lab run <stage>` runs `java -cp` over the built classes; no fat jar.
+9. **Other cells.** G-2's Java half, the S-seam tests and the G-1 and G-5 tests belong to other cells.

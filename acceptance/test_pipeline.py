@@ -5,21 +5,24 @@ Black box. The pipeline is five stage CLIs chained through stdin and stdout (spe
 Intake and coding write their refusals to one --rejects file; each record there names its stage, its law and its
 reason code. Nothing here imports product code.
 
-`./lab run pipeline` does not exist yet (`cmd_run` in `lab` says "no parts exist yet"), so `_run` calls each stage in
-turn. The green cell must provide `./lab run pipeline`; when it does, `_run` can be swapped for that call without
-changing any expected value in this file.
+TODO(green cell, cell 3.7): `./lab run pipeline` (and `./lab run <stage>`, W3-5 item 2) must exist once green. Until
+then `_run` calls each stage's CLI directly. When `./lab run pipeline` exists, replace `_run` with a call to it; no
+expected value in this file changes. This file must not depend on `./lab run` before then.
 
 Expected values come from the law text and from the committed goldens in data/expected/, which the green cell
 generates (spec/BUILD-PLAN.md wave 3, cell 3.7). A missing golden fails with an assertion that names the file.
 
-Clock: P-3 runs the stages under a forced clock of 2031-01-01 through `faketime` (libfaketime). The stages read no
-clock (G-1), so a stage that does read one changes its output under that clock and the replay fails.
+Clock: P-3's forced-date leg runs the Python stages under RUNNER (the same shim as acceptance/test_global.py) with
+LAB_FORCED_DATE=2031-01-01. The Java stages are not run under a clock: they read none (G-1's source scan, W3-4). A stage
+that reads the clock changes its output under the forced date, and the replay fails.
 """
 
 from __future__ import annotations
 
 import csv
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -65,8 +68,34 @@ LAW_IDS = frozenset(
         "AUD-2",
     }
 )
+RULE = re.compile(
+    r"[a-z]+(-[a-z]+)*"
+)  # audited-claim.schema.json: a finding's rule name
 STAGE_LAW_PREFIX = {"intake": "INT-", "coding": "COD-"}
 STAGES = ("intake", "coding", "edits", "adjudication", "audit")
+
+# Same shim as RUNNER in acceptance/test_global.py (G-1). Keep the two identical.
+RUNNER = """
+import datetime as _dt, importlib, os, sys, time as _time
+_forced = os.environ.get("LAB_FORCED_DATE")
+if _forced:
+    _day = _dt.date.fromisoformat(_forced)
+    class _FrozenDate(_dt.date):
+        @classmethod
+        def today(cls):
+            return cls(_day.year, _day.month, _day.day)
+    class _FrozenDatetime(_dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(_day.year, _day.month, _day.day, 12, tzinfo=tz)
+        @classmethod
+        def utcnow(cls):
+            return cls(_day.year, _day.month, _day.day, 12)
+    _dt.date = _FrozenDate
+    _dt.datetime = _FrozenDatetime
+    _time.time = lambda: _dt.datetime(_day.year, _day.month, _day.day, 12, tzinfo=_dt.timezone.utc).timestamp()
+sys.exit(importlib.import_module(sys.argv[1]).main(sys.argv[2:]))
+"""
 
 
 class _DecimalAmount(Exception):
@@ -112,20 +141,8 @@ def _batch_dos(line: str) -> str:
     return str(min(item["servicedDate"] for item in json.loads(line)["item"]))
 
 
-def _sorted_lines(lines: Iterable[str], key: Any) -> str:
-    return "".join(line + "\n" for line in sorted(lines, key=key))
-
-
-def _clock(forced: bool) -> list[str]:
-    if not forced:
-        return []
-    faketime = shutil.which("faketime")
-    if faketime is None:
-        pytest.fail(
-            f"P-3: the forced-date replay needs faketime (libfaketime) on PATH to fix the clock at {FORCED_DATE}; "
-            "it is not installed in this session (see RED-RUN-W3-PIPELINE.md, ASK 1)"
-        )
-    return [faketime, "-f", f"@{FORCED_DATE} 12:00:00"]
+def _sorted_lines(lines: Iterable[str], key: Any, *, reverse: bool = False) -> str:
+    return "".join(line + "\n" for line in sorted(lines, key=key, reverse=reverse))
 
 
 def _java_classpath() -> str:
@@ -184,15 +201,18 @@ class Run:
     rejects: str  # intake and coding refusals, one record per line
 
 
-def _stage(name: str, argv: list[str], stdin: str, clock: list[str]) -> str:
+def _stage(
+    name: str, argv: list[str], stdin: str, env: dict[str, str] | None = None
+) -> str:
     try:
         done = subprocess.run(
-            [*clock, *argv],
+            argv,
             input=stdin,
             capture_output=True,
             text=True,
             encoding="utf-8",
             cwd=REPO,
+            env=env,
             check=False,
         )
     except FileNotFoundError:
@@ -204,16 +224,27 @@ def _stage(name: str, argv: list[str], stdin: str, clock: list[str]) -> str:
     return done.stdout
 
 
+def _python_stage(
+    name: str, module: str, script: str, args: list[str], stdin: str, forced: bool
+) -> str:
+    """A Python stage: its console script normally; under RUNNER at FORCED_DATE for the forced leg."""
+    env = {key: value for key, value in os.environ.items() if key != "LAB_FORCED_DATE"}
+    if forced:
+        env["LAB_FORCED_DATE"] = FORCED_DATE
+        return _stage(name, [sys.executable, "-c", RUNNER, module, *args], stdin, env)
+    return _stage(name, [str(VENV_BIN / script), *args], stdin, env)
+
+
 def _run(batch: str, workdir: Path, *, forced: bool = False) -> Run:
-    clock = _clock(forced)
     rejects = workdir / "rejects.jsonl"
     rejects.touch()
     java = shutil.which("java") or "java"
     cp = _java_classpath()
-    claim = _stage(
+    claim = _python_stage(
         "intake",
+        "claims_intake.cli",
+        "claims-intake",
         [
-            str(VENV_BIN / "claims-intake"),
             "--profile",
             "fictional",
             "--reference",
@@ -222,25 +253,20 @@ def _run(batch: str, workdir: Path, *, forced: bool = False) -> Run:
             str(rejects),
         ],
         batch,
-        clock,
+        forced,
     )
-    coded = _stage(
+    coded = _python_stage(
         "coding",
-        [
-            str(VENV_BIN / "claims-coding"),
-            "--reference",
-            str(DATA),
-            "--rejects",
-            str(rejects),
-        ],
+        "claims_coding.cli",
+        "claims-coding",
+        ["--reference", str(DATA), "--rejects", str(rejects)],
         claim,
-        clock,
+        forced,
     )
     edited = _stage(
         "edits",
         [java, "-cp", cp, "lab.claims.edits.EditsCli", "--plan", str(PLAN)],
         coded,
-        clock,
     )
     adjudicated = _stage(
         "adjudication",
@@ -253,13 +279,14 @@ def _run(batch: str, workdir: Path, *, forced: bool = False) -> Run:
             str(PLAN),
         ],
         edited,
-        clock,
     )
-    audited = _stage(
+    audited = _python_stage(
         "audit",
-        [str(VENV_BIN / "claims-audit"), "--plan", str(PLAN)],
+        "claims_audit.cli",
+        "claims-audit",
+        ["--plan", str(PLAN)],
         adjudicated,
-        clock,
+        forced,
     )
     return Run(
         batch,
@@ -571,13 +598,14 @@ def test_g6_conservation_and_law_on_every_refusal(default_run: Run) -> None:
                 ), (
                     f"G-6: adjustment on {record['claim_id']} lacks a law or a reason code"
                 )
-    # A finding carries the law of the rule it flags (e.g. EDT-2 for a bypass). The law text also requires a reason
-    # code on each finding, but audited-claim.schema.json has no such field, so only the law is checked here; the
-    # gap is ASK 4 in RED-RUN-W3-PIPELINE.md.
+    # W3-5 item 4 (ONTOLOGY G-6): an audit finding carries its law and its rule, and no reason code (findings decide
+    # no payment). The law is a refusing law; the rule is a lowercase hyphenated name (audited-claim.schema.json).
     for record in _parse(default_run.audited, "audit"):
         for finding in record["audit"]["findings"]:
-            assert finding["law"] in LAW_IDS, (
-                f"G-6: finding on {record['claim_id']} names law {finding['law']!r}, which is not a refusing law"
+            law = finding.get("law")
+            rule = finding.get("rule")
+            assert law in LAW_IDS and isinstance(rule, str) and RULE.fullmatch(rule), (
+                f"G-6: finding on {record['claim_id']} lacks a refusing law or a rule name"
             )
 
 
@@ -594,20 +622,26 @@ def _record_lines(run: Run) -> list[str]:
 def test_p3_replay_matches_golden(
     tmp_path_factory: pytest.TempPathFactory, java_built: None
 ) -> None:
-    # P-3: sorted by claim ID, sorted by DOS and on a forced date of 2031-01-01 all give the same set of records,
-    # and each set equals data/expected/pipeline.jsonl.
+    # P-3: sorted by claim ID, in reverse claim-ID order, sorted by (earliest line DOS, claim ID), and with the Python
+    # stages on a forced date of 2031-01-01 all give the same set of records; each set equals data/expected/pipeline.jsonl.
     assert PIPELINE.exists(), (
         f"P-3: {_rel(PIPELINE)} does not exist yet; the green cell generates it (cell 3.7)"
     )
     golden = sorted(_nonblank(PIPELINE.read_text(encoding="utf-8")))
     batch_lines = _nonblank(_batch_text())
     by_id = _sorted_lines(batch_lines, key=lambda line: json.loads(line)["id"])
+    by_id_reversed = _sorted_lines(
+        batch_lines, key=lambda line: json.loads(line)["id"], reverse=True
+    )
     by_dos = _sorted_lines(
         batch_lines, key=lambda line: (_batch_dos(line), json.loads(line)["id"])
     )
     replays = {
         "sorted by claim ID": _run(by_id, tmp_path_factory.mktemp("by-id")),
-        "sorted by DOS": _run(by_dos, tmp_path_factory.mktemp("by-dos")),
+        "reverse claim ID": _run(by_id_reversed, tmp_path_factory.mktemp("reverse")),
+        "sorted by DOS, ties by claim ID": _run(
+            by_dos, tmp_path_factory.mktemp("by-dos")
+        ),
         f"forced clock {FORCED_DATE}": _run(
             _batch_text(), tmp_path_factory.mktemp("forced"), forced=True
         ),
