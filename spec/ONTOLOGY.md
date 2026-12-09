@@ -18,8 +18,10 @@ S  seam laws (two neighbouring parts composed)
 P  whole-pipeline laws (all parts composed)
 ```
 
-Counts: 6 global, 3 contract, 16 part-local, 4 seam, 3 pipeline: 32 laws. The budget in `ARCHITECTURE.md` §9 caps
-this at 35. A new law needs a rule source, one positive and one negative example, and a test seen red.
+Counts: 29 laws (6 global, 3 contract, 20 part-local, of which 3 belong to the part learners build) and 7
+compositions (4 seams, 3 pipeline) that add no new rule, only a proof that existing laws hold together. The budget
+in `ARCHITECTURE.md` §9 caps the laws at 30. A new law needs a rule source, one positive and one negative example,
+and a test seen red; to add one above the cap, another must be removed.
 
 How each law is written:
 
@@ -239,7 +241,9 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 - **Law**: when both codes of a pair are billed for the same member on the same DOS, and
   `effective_date <= DOS` and (`deletion_date` is empty or `DOS <= deletion_date`), the column-two line is denied and the
   column-one line passes.
-- **Why**: "the Column One code is eligible for payment" [S29]; the file layout carries effective and deletion dates [S38].
+- **Why**: "the Column One code is eligible for payment" [S29]; the file layout carries effective and deletion dates
+  (`FINDINGS.md` §1 cites [S38] for the column list; that span quotes only the file's copyright line, so the columns rest
+  on the researchers' reading of the file head and are re-read by the data cell before the table is built).
 - **Yes**: pair (`ZZ120`, `ZZ121`, effective 2025-10-01): `ZZ121` denied, `ZZ120` passes.
 - **No**: denying `ZZ120`; or denying `ZZ131` on DOS 2026-07-01 under pair (`ZZ130`, `ZZ131`) deleted 2026-06-30.
 - **Test**: `java: Edt1PtpTest.columnTwoDeniedOnlyWhileActive`.
@@ -248,7 +252,7 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ### EDT-2 A modifier bypasses a pair only when the pair allows it
 - **Law**: a denial under EDT-1 is lifted only if the pair's modifier indicator is 1 and either line carries a modifier
   from `bypass_modifiers.csv` (`XE`, `XP`, `XS`, `XU`). Indicator 0 is never bypassed. Indicator 9 grants nothing.
-- **Why**: indicator values 0, 1, 9 are defined in the file header [S38]; OIG: 40 percent of pairs billed with the bypass
+- **Why**: indicator values 0, 1, 9 are defined in the file header (`FINDINGS.md` §1, same caveat as EDT-1); OIG: 40 percent of pairs billed with the bypass
   modifier "did not meet program requirements" [S68]; since July 2019 the modifier may sit on either code [S70].
 - **Yes**: pair (`ZZ140`, `ZZ141`, indicator 1), `ZZ141` billed with `XS`: both lines pass.
 - **No**: pair (`ZZ120`, `ZZ121`, indicator 0), `ZZ121` billed with `XS`: still denied with `EDT-2`.
@@ -275,7 +279,7 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
   A late line is denied with reason `PLAN-129`.
 - **Why**: the plan copies the Medicare form of words, "no later than the close of the period ending 1 calendar year after
   the date of service" [S65].
-- **Yes**: DOS 2025-11-03, received 2026-11-03: timely.
+- **Yes**: DOS 2025-11-03, received 2026-11-03: timely. DOS 2027-03-10, received 2028-03-10 (366 days, across 29 February): timely.
 - **No**: DOS 2025-11-03, received 2026-11-04: denied with `ADJ-1`, `PLAN-129`.
 - **Test**: `java: Adj1TimelyFilingTest.anniversaryDayIsTimelyNextDayIsLate`.
 - **Owner**: Java, adjudication.

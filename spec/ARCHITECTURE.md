@@ -36,7 +36,7 @@ No database, no queue, no container. A stage is a function `record -> record | r
 | **Total** | | | **3,500** (binding ceiling 5,000) |
 
 Java appears in a learner's day only where an exercise needs it: one bug hunt in `edits`, the Java half of the
-cross-team standards exercise, and as a black box that `appeals` calls through its CLI. Nobody has to write Java to
+cross-team standards exercise, and as a black box whose committed output files `appeals` reads. Nobody has to write Java to
 finish the morning. Line counts exclude tests, blank lines and comments and are enforced (§9).
 
 ## 3. The shared contract
@@ -88,7 +88,7 @@ Every part is a command-line filter over JSONL. HTTP is optional and thin.
 | edits | `java -jar parts/edits/target/edits.jar --tables data/plan --rejects out/rejects.jsonl < out/coded.jsonl > out/edited.jsonl` |
 | adjudication | `java -jar parts/adjudication/target/adjudication.jar --plan data/plan < out/edited.jsonl > out/adjudicated.jsonl` |
 | audit | `uv run claims-audit < out/adjudicated.jsonl > out/audited.jsonl` |
-| appeals | `uv run claims-appeals --adjudicated out/adjudicated.jsonl < data/fixtures/appeals.jsonl > out/appeal-decisions.jsonl` |
+| appeals | `uv run claims-appeals --adjudicated out/adjudicated.jsonl --readjudicated data/expected/readjudicated.jsonl < data/fixtures/appeals.jsonl > out/appeal-decisions.jsonl` (the second file is the Java adjudicator's committed output for the corrected claims, so appeals needs no JVM) |
 
 The `lab` script wraps them: `./lab run pipeline` runs all five in order into `out/`; `./lab run coding` runs one.
 
@@ -139,7 +139,7 @@ claims-platform/
     reference/     vendored CMS-derived tables + SOURCES.lock.json     (DATA.md §2)
     plan/          fictional tables: pairs, limits, fees, benefits, reason codes, members, providers
     fixtures/      claims.jsonl  appeals.jsonl  labels.jsonl
-    expected/      pipeline.jsonl coded.jsonl adjudicated.jsonl counts.json control-totals.json
+    expected/      pipeline.jsonl coded.jsonl adjudicated.jsonl readjudicated.jsonl counts.json control-totals.json
   tickets/         one markdown ticket per exercise (the fixture text a learner starts from)
   ops/             the evidence each ticket points at: log excerpts and reports produced by a real run
   .labcheck/       acceptance.tar (the acceptance tests) and baseline.json; hidden from search by .vscode/settings.json
@@ -195,7 +195,7 @@ Realistic and inconsistent on purpose. Each row is true at every start tag excep
 Target after the cross-team exercises (the X1 and X2 solutions):
 
 - one root `[tool.ruff]` and `[tool.mypy] strict = true` in the root `pyproject.toml`; member overrides deleted; intake
-  and audit pass both; the `pytest.ini` header bug fixed and a guard test proves the options are read;
+  passes both; audit passes both or sits on a short, named ratchet list (`# X1-debt`) with a ticket; the `pytest.ini` header bug fixed and a guard test proves the options are read;
 - Java formatted by one formatter plugin bound to `verify` in the root `pom.xml`, with `-Xlint:all -Werror`;
 - one root `.pre-commit-config.yaml` (ruff, ruff format, mypy, the Java format check);
 - `CODEOWNERS` complete;
@@ -217,10 +217,10 @@ numeric line is exceeded. "How proved" says what the verifier cell must observe.
 | One command runs all tests | `./lab test` (pytest for every Python member, then `./mvnw -o -q verify`); target under 90 seconds | timed in CI |
 | One command checks each lab | `./lab check <ID>` for every ID in `LABS.md` | the learner-run cell executes each one on the start tag (must fail) and the solution tag (must pass) |
 | No Docker, no network after setup | no Dockerfile, compose file or devcontainer in the repository; `lab` forces offline flags | `tools/offline.ts` runs `./lab test` and every `./lab check` with networking disabled |
-| A learner touches 1 to 3 files per exercise | per-exercise file list in `LABS.md` §2; the largest is 3 | `./lab check` reports the files changed since the start tag and warns above the listed number |
+| A learner touches 1 to 3 files per exercise | per-exercise list of hand-edited files in `LABS.md` §2; the largest is 3. Two exercises also produce tool- or agent-written files that the learner reviews but does not write: X1 (formatter and lint fixes) and G1 (the agent's pull request). That reading of "touches" is stated here so the owner can overrule it | `./lab check` reports the files changed since the start tag, split into hand-edit paths and generated paths, and warns above the listed number |
 | Domain knowledge to start is one page | `docs/DOMAIN-ONE-PAGE.md`, at most 60 lines | line count; the learner-run cell answers its five self-check questions using only that page and Copilot |
-| Fewer, deeper laws (steer e) | 32 laws, cap 35; 12 mutations, cap 12 | count of law headings; count of mutation tags |
-| Java only where an exercise needs it | 1 of 4 core bug hunts, half of X1; 0 Java files written in the greenfield | `LABS.md` §2 language column |
+| Fewer, deeper laws (steer e) | 29 laws, cap 30, plus 7 compositions; 12 mutations, cap 12, of which 5 are core | count of law headings; count of mutation tags |
+| Java only where an exercise needs it | 1 of 5 core bug hunts (B8), half of X1, 4 pool hunts; 0 Java files written in the greenfield; none in the morning | `LABS.md` §2 language column |
 | Dependencies stay small | Python runtime: Pydantic only. Java runtime: Jackson only. Everything else is test or tooling scope | `uv tree` and `mvn dependency:tree` snapshot compared in CI |
 
 What was cut to stay inside the budget: a database, a message bus, service frameworks, code generation, a web UI,
@@ -258,12 +258,13 @@ what it needs in the repository: stated commands, stated laws, small files, fast
 | `.github/instructions/coding.instructions.md` | `applyTo: "parts/coding/**"`; typing, law citations, reference data is read-only | **complete** | | 2.48, 1.4.10 |
 | `.github/instructions/contracts.instructions.md` | `applyTo: "contracts/**,libs/**"`; schema changes need examples and both languages | **complete** | | 2.48 |
 | `.github/instructions/java.instructions.md` | Java rules for `edits` and `adjudication` | **incomplete**: stale (Gradle, wrong package), no `applyTo` | X2 | 2.48 |
-| `.github/instructions/intake.instructions.md`, `audit.instructions.md` | per-team rules | **missing** | X2 | 2.48 |
+| `.github/instructions/intake.instructions.md` | intake team rules | **missing** | X2 | 2.48 |
+| `.github/instructions/audit.instructions.md` | audit team rules | **missing** | X2 extension | 2.48 |
 | `.github/prompts/explain-law.prompt.md` | "explain law ${input:lawId}: quote the law doc, list the functions and tests that cite it" | **complete** | used from B1 on | 1.2.3.6 |
 | `.github/prompts/add-law-test.prompt.md` | "write one failing test for ${input:lawId} from its Yes and No examples; do not change product code" | **complete** | used in B3 | 1.2.3.6, 2.38 |
 | `.github/prompts/triage-ticket.prompt.md` | turn a ticket and its evidence file into a suspected law and a reproduction command | **incomplete**: front matter only | B2 extension | 1.2.3.6 |
 | `.github/agents/law-keeper.agent.md` | the one custom agent: a read-only reviewer that maps a diff to law IDs, names the tests that prove each, and refuses to edit | **incomplete**: skeleton (name, description, empty tool list and body) | G1 part 1 | 1.2.4.4, 1.4.9, 2.47 |
-| `.github/workflows/copilot-setup-steps.yml` | environment for the Copilot cloud agent (the coding agent): one `copilot-setup-steps` job | **incomplete**: installs uv and runs `uv sync --frozen`; no JDK or Maven warm-up, so the agent cannot run the Java tests | X2 (Python-only is enough for G1) | 1.3.1.3.3.5 |
+| `.github/workflows/copilot-setup-steps.yml` | environment for the Copilot cloud agent (the coding agent): one `copilot-setup-steps` job | **incomplete**: installs uv and runs `uv sync --frozen`; no JDK or Maven warm-up, so the agent cannot run the Java tests | X2 extension (Python-only is enough for G1) | 1.3.1.3.3.5 |
 | `.github/ISSUE_TEMPLATE/bug-law.yml`, `feature-law.yml` | issue forms with the six fields of rule 5 | **complete** | | 1.3.1.5.2 |
 | `.github/ISSUE_TEMPLATE/appeals-service.md` | the pre-written greenfield issue | **complete** | assigned in G1 | 1.3.1.5.2 |
 | `docs/laws/`, `docs/DOMAIN-ONE-PAGE.md`, `docs/appeals/APPEALS-SPEC.md` | grounding documents | **complete** | | 2.83, 2.27 |
@@ -280,7 +281,7 @@ The docs-grounding cell in `BUILD-PLAN.md` re-checks every one before a guide is
 
 | Claim | Evidence the verifier checks |
 |---|---|
-| Copilot can answer domain questions from the repository | for each of the 32 laws, `grep -rn "<ID>" docs/laws parts libs` finds the law doc, at least one product function and at least one test |
+| Copilot can answer domain questions from the repository | for each of the 29 laws, `grep -rn "<ID>" docs/laws parts libs` finds the law doc, at least one product function and at least one test |
 | An agent can verify its own work | `AGENTS.md` and `copilot-setup-steps.yml` both contain `./lab test`; the command exits non-zero on any failure |
 | Each exercise needs one capability at one seam | the pairing table in `LABS.md` §2 has exactly one capability and one seam per row, each with a corpus entry |
 | Scaffolding is designed, not bolted on | every file in §10.2 exists at the first start tag in its stated state; `tools/scaffold.ts` asserts the states |
