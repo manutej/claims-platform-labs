@@ -46,17 +46,47 @@ public final class HttpMain {
         exchange.getResponseBody().write(bytes);
     }
 
-    /** {@code --plan DIR} (default data/plan) and {@code --port N} (default 8080). */
-    public static void main(String[] args) throws IOException {
+    /** The settings {@link #parseArgs} reads from the command line. */
+    record Settings(Path plan, int port) {}
+
+    /**
+     * R-1 (ASK 8): {@code --plan DIR} (default data/plan) and {@code --port N} (default 8080). An unknown flag, a
+     * flag with no value, or a port that is not a number throws {@link IllegalArgumentException} naming the flag.
+     */
+    static Settings parseArgs(String[] args) {
         Path plan = Path.of("data/plan");
         int port = 8080;
-        for (int i = 0; i + 1 < args.length; i += 2) {
+        for (int i = 0; i < args.length; i += 2) {
+            if (i + 1 >= args.length) {
+                throw new IllegalArgumentException("flag " + args[i] + " needs a value");
+            }
             switch (args[i]) {
                 case "--plan" -> plan = Path.of(args[i + 1]);
-                case "--port" -> port = Integer.parseInt(args[i + 1]);
-                default -> System.exit(2);
+                case "--port" -> port = parsePort(args[i], args[i + 1]);
+                default -> throw new IllegalArgumentException("unknown flag " + args[i]);
             }
         }
-        start(plan, port);
+        return new Settings(plan, port);
+    }
+
+    private static int parsePort(String flag, String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("flag " + flag + " needs a number");
+        }
+    }
+
+    /** R-1: a usage error prints the message on stderr and exits 2. */
+    public static void main(String[] args) throws IOException {
+        Settings settings;
+        try {
+            settings = parseArgs(args);
+        } catch (IllegalArgumentException e) {
+            System.err.println("adjudication: " + e.getMessage());
+            System.exit(2);
+            return;
+        }
+        start(settings.plan(), settings.port());
     }
 }
