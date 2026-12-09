@@ -64,7 +64,7 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
   bug class, no public incident cited; FINDINGS §5 labels it so).
 - **Yes**: 350 cents at 3500 bps gives 123 (122.5 rounds half up).
 - **No**: `Math.round(350 * 0.35)` gives 122 in IEEE double arithmetic (measured), and `(long)(1013 * 0.2)` gives 202 where the law gives 203.
-- **Test**: `java: G2MoneyTest.pctRoundsHalfUpInIntegerArithmetic`; `py: acceptance/test_global.py::test_g2_every_line_balances`.
+- **Test**: `java: G2MoneyTest.pctRoundsHalfUpInIntegerArithmetic`; `py: acceptance/test_pipeline.py::test_g2_every_line_balances`.
 - **Owner**: contract (field types), Java adjudication (arithmetic), Python intake (decimal text to cents).
 
 ### G-3 No shipped identifier or code can be real
@@ -102,8 +102,9 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 - **Owner**: all parts.
 
 ### G-6 Every refusal names its law, and nothing is dropped
-- **Law**: each rejected claim, denied line and audit finding carries the ID of the law that caused it and one reason
-  code from `data/plan/reason_codes.csv`. For every stage, records in = records out + records in `rejects.jsonl`.
+- **Law**: each rejected claim and denied line carries the ID of the law that caused it and one reason code from
+  `data/plan/reason_codes.csv`; each audit finding carries its law ID and rule (findings decide no payment, so they
+  take no reason code; wave 3 ruling W3-5). For every stage, records in = records out + records in `rejects.jsonl`.
   A refused claim is written only to the rejects file, never to the stage's output. The `law` on the record is the
   authority; the table's `law` column names the law that owns each code's wording (COD-2 refusals share `CODE-010`
   with COD-3). No adjustment with amount 0 is written.
@@ -111,7 +112,7 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
   a decision nobody can trace cannot be reviewed or appealed.
 - **Yes**: 236 claims in; 227 out of intake plus 9 rejects, each reject with `law` and `reason`.
 - **No**: 236 in, 227 out, no rejects file; or a denial with `law: null`.
-- **Test**: `py: acceptance/test_global.py::test_g6_conservation_and_law_on_every_refusal`.
+- **Test**: `py: acceptance/test_pipeline.py::test_g6_conservation_and_law_on_every_refusal`.
 - **Owner**: all parts.
 
 ---
@@ -450,7 +451,7 @@ a line that is still payable. Adjudication looks at one claim at a time (G-5).
 |---|---|---|---|
 | P-1 | G-6 over all stages | Conservation: for the fixture batch, claims in = claims audited + all rejects, stage by stage, and the counts equal `data/expected/counts.json`. | `py: acceptance/test_pipeline.py::test_p1_conservation` |
 | P-2 | G-2, ADJ-3, S-3 | Money: over the batch, sum of billed = sum of paid + sum of all adjustments, and the member and plan totals equal `data/expected/control-totals.json`. | `py: acceptance/test_pipeline.py::test_p2_control_totals` |
-| P-3 | G-1, G-5, COD-3 | Replay: the pipeline run with the input sorted by claim ID, sorted by DOS, and run on a forced date of 2031-01-01 gives the same set of records, and each equals `data/expected/pipeline.jsonl`. | `py: acceptance/test_pipeline.py::test_p3_replay_matches_golden` |
+| P-3 | G-1, G-5, COD-3 | Replay: the pipeline run with the input sorted by claim ID, in reverse claim-ID order, sorted by (earliest line DOS, claim ID), and with the Python stages on a forced date of 2031-01-01 (the Java stages read no clock: G-1's source scan) gives the same set of records, and each equals `data/expected/pipeline.jsonl`. | `py: acceptance/test_pipeline.py::test_p3_replay_matches_golden` |
 
 ## Deliberately left out (so the ontology stays small)
 

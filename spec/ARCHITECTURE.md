@@ -85,8 +85,8 @@ Every part is a command-line filter over JSONL. HTTP is optional and thin.
 |---|---|
 | intake | `uv run claims-intake --profile fictional --reference data --rejects out/rejects.jsonl < data/fixtures/claims.jsonl > out/claim.jsonl` |
 | coding | `uv run claims-coding --reference data --rejects out/rejects.jsonl < out/claim.jsonl > out/coded.jsonl` |
-| edits | `java -jar parts/edits/target/edits.jar --plan data/plan < out/coded.jsonl > out/edited.jsonl` |
-| adjudication | `java -jar parts/adjudication/target/adjudication.jar --plan data/plan < out/edited.jsonl > out/adjudicated.jsonl` |
+| edits | `./lab run edits --plan data/plan` (the lab script runs `java -cp` over the built classes; no fat jar) < out/coded.jsonl > out/edited.jsonl` |
+| adjudication | `./lab run adjudication --plan data/plan` (as edits) < out/edited.jsonl > out/adjudicated.jsonl` |
 | audit | `uv run claims-audit --plan data/plan < out/adjudicated.jsonl > out/audited.jsonl` |
 | appeals | `uv run claims-appeals --adjudicated out/adjudicated.jsonl --readjudicated data/expected/readjudicated.jsonl < data/fixtures/appeals.jsonl > out/appeal-decisions.jsonl` (the second file is the Java adjudicator's committed output for the corrected claims, so appeals needs no JVM) |
 

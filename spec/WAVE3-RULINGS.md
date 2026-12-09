@@ -46,3 +46,21 @@ written for the run.
 5. **Witness claim**: `CLM-2026-000001` stands in for the G-1 Yes example; the M722 boundary itself is covered by
    `acceptance/test_coding.py`. No fixture row added (it would move every golden count).
 6. **Commit**: the WIP snapshot that swept the files in stays; this ruling commit is the record.
+
+## W3-5 Pipeline ASKs (`acceptance/RED-RUN-W3-PIPELINE.md`)
+
+1. **Forced clock**: no `faketime` (not installable here, and not needed). P-3's forced-date leg runs the Python stages
+   under the `RUNNER` shim at 2031-01-01; the Java stages are covered by G-1's source scan (W3-4). P-3 amended.
+2. **Pipeline runner and the done-check**: the green cell adds `./lab run pipeline` (and `./lab run <stage>`), and
+   `./lab test` gains an `acceptance/` step. Until now `./lab test` did not run `acceptance/` at all; that gap is
+   closed in this wave.
+3. **G-2 and G-6 tests** live in `acceptance/test_pipeline.py`; the Test fields in `ONTOLOGY.md` now say so.
+4. **Reason code on findings**: G-6 amended. Rejected claims and denied lines carry a reason code; audit findings carry
+   law and rule only. No contract change.
+5. **Golden shapes**: the three shapes in the red run are accepted as written, and the green cell documents them in
+   `DATA.md` §10.
+6. **Replay coverage**: P-3 adds a reverse claim-ID replay, so INT-2's order independence (W3-1) is exercised; "sorted
+   by DOS" breaks ties by claim ID. P-3 amended.
+7. **Audit findings, 9 against a target of 2**: explained in cell 3.7's counts report and taken up by review 3.8.
+8. **Java invocation**: `ARCHITECTURE.md` §4 now names `./lab run <stage>`, which runs `java -cp` over the built
+   classes. No fat jar.
