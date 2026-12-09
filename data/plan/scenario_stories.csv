@@ -1,7 +1,7 @@
 # FICTIONAL. Quillfeather Health Plan is not a real plan. Not CMS, NCCI, MUE or X12 data.
 scenario_id,story
-flu-shot,"Flu shot given at the office, at home or in a clinic, for anyone from age 1; the visit reason is the shot itself"
-pneumonia-shot,"Pneumonia vaccine at the office, at home or in a clinic, from age 50"
+flu-shot,"Flu shot given at the office, at home or at a hospital outpatient clinic, for anyone from age 1; the visit reason is the shot itself"
+pneumonia-shot,"Pneumonia vaccine at the office, at home or at a hospital outpatient clinic, from age 50"
 wellness-first-visit,"A person 65 or older has a first yearly wellness visit, in person or by video, once"
 wellness-yearly-visit,"A person 66 or older has a later yearly wellness visit, in person or by video"
 pelvic-breast-exam,"A woman from age 21 has a screening pelvic and breast exam"
@@ -26,4 +26,5 @@ zz-office,"A fictional office visit: children with colds and infections, adults 
 zz-minor,"A fictional minor procedure for a skin infection, joint pain or a small injury"
 zz-diagnostic,"A fictional test: poisoning, concussion or leg fracture at any age, chest and heart problems from 50"
 zz-therapy,"A fictional therapy session for an adult with joint, back or foot pain or a minor injury"
-zz-screening,"A fictional screening for a person 45 or older: a checkup or a colon check"
+zz-screening,"A fictional screening for a person 45 or older: a checkup, in person or by video, or a colon check, in person only"
+zz-retired,"A fictional service the plan retired on 2026-09-30: its unit limit is zero, so every unit billed is over it"

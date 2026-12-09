@@ -4,7 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { buildPlan } from "./gen-plan";
+import { buildPlan, buildScenarios } from "./gen-plan";
 import { fictionalNpi } from "./ids";
 
 const PLAN_DIR = join(resolve(import.meta.dir, ".."), "data", "plan");
@@ -174,6 +174,33 @@ describe("members and deductibles (DATA.md:106, §7.8)", () => {
   test("exactly 2 QF-STANDARD members have met the 100000 out-of-network deductible (new)", () => {
     const met = jsonl("members.jsonl").filter((m) => m.plan_id === "QF-STANDARD" && Number(m.deductible_met_cents) >= 100_000);
     expect(met.length).toBe(2);
+  });
+});
+
+// Data review W3-F-1: ADJ-3 starts every claim from the deductible left and never carries what a claim used (R-22), so a member
+// who starts below the deductible and has many claims pays it again on each claim. Most members start with it met.
+describe("most members start with the deductible met (W3-F-1)", () => {
+  const ded = (plan: string, network: string): number => Number(table("benefits.csv").find((b) => b.plan_id === plan && b.network === network)!.deductible_cents);
+  const settled = (m: Record<string, unknown>): boolean => {
+    const plan = String(m.plan_id);
+    return Number(m.deductible_met_cents) >= ded(plan, "in") && (plan === "QF-STANDARD" || Number(m.deductible_met_cents) >= ded(plan, "out"));
+  };
+  test("36 of 40 members have met the deductible of every row they can use; 4 have not", () => {
+    const members = jsonl("members.jsonl");
+    expect(members.filter(settled).length).toBe(36);
+    expect(members.filter((m) => !settled(m)).length).toBe(4);
+  });
+  test("no met amount is above the highest deductible of the plan", () => {
+    for (const m of jsonl("members.jsonl")) expect(Number(m.deductible_met_cents)).toBeLessThanOrEqual(Math.max(ded(String(m.plan_id), "in"), ded(String(m.plan_id), "out")));
+  });
+});
+
+describe("the scenario table (data review W3-F-7)", () => {
+  test("a colon check (Z1211) is never by video: no scenario row allows it at place of service 02 or 10", () => {
+    const rows = buildScenarios()["scenarios.csv"]!.split("\n").filter((l) => l !== "" && !l.startsWith("#")).slice(1).map((l) => l.split(","));
+    const colon = rows.filter((r) => r[2]!.split("|").includes("Z1211"));
+    expect(colon.length).toBeGreaterThan(0);
+    for (const r of colon) expect(r[6]!.split("|").filter((p) => p === "02" || p === "10")).toEqual([]);
   });
 });
 

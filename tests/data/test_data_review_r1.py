@@ -120,9 +120,14 @@ def _member_of(claim: JsonObj) -> tuple[str, str]:
     return str(patient["identifier"][0]["value"]), str(patient["birthDate"])
 
 
-def _dx_of(claim: JsonObj) -> list[str]:
-    """Diagnosis codes in sequence order, as the file holds them."""
+def _raw_dx_of(claim: JsonObj) -> list[str]:
+    """Diagnosis text in sequence order, exactly as the file holds it (W3-F-3: a claim may write it dotted or in lower case)."""
     return [str(d["diagnosisCodeableConcept"]["coding"][0]["code"]) for d in claim["diagnosis"]]
+
+
+def _dx_of(claim: JsonObj) -> list[str]:
+    """Diagnosis codes in sequence order, canonical: COD-1 trims, upper-cases and removes one dot (W3-F-3)."""
+    return [raw.strip().upper().replace(".", "", 1) for raw in _raw_dx_of(claim)]
 
 
 def _lines_of(claim: JsonObj) -> list[tuple[str, str, str]]:
@@ -215,9 +220,9 @@ def test_f1_example_claims_match_the_fixture_claim_with_the_same_id() -> None:
         if claim is None:
             problems.append(f"{path.name}: {cid} is not in claims.jsonl")
             continue
-        ex_dx = [str(d["raw"]).replace(".", "").upper() for d in obj["diagnoses"]]
-        if ex_dx != _dx_of(claim):
-            problems.append(f"{path.name}: {cid} diagnoses {ex_dx} but fixture has {_dx_of(claim)}")
+        ex_dx = [str(d["raw"]) for d in obj["diagnoses"]]  # W3-F-3: the example writes the diagnoses as the fixture does, raw
+        if ex_dx != _raw_dx_of(claim):
+            problems.append(f"{path.name}: {cid} diagnoses {ex_dx} but fixture has {_raw_dx_of(claim)}")
         ex_lines = sorted((str(ln["procedure"]), str(ln["dos"]), str(ln["pos"])) for ln in obj["lines"])
         fx_lines = sorted(_lines_of(claim))
         if ex_lines != fx_lines:

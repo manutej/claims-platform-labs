@@ -103,7 +103,7 @@ The plan name is checked against a web search in the adversarial review; if it c
 | `benefits.csv` | `plan_id, network, deductible_cents, coinsurance_bps` | 4 | `QF-STANDARD` in: 50000, 2000; out: 100000, 3500. `QF-PLUS` in: 25000, 1000; out: 50000, 3000. The 3500 row exists so that the G-2 half-cent witness (350 cents) occurs in real fixtures |
 | `reason_codes.csv` | `group, code, text, law` | 16 | groups `INTK`, `CODE`, `PLAN`, `MEMB` (ours, not X12's). `INTK-001` identifier, `INTK-002` duplicate, `INTK-003` amount or procedure; `CODE-010` not valid on date of service, `CODE-011` sequence, `CODE-012` age; `PLAN-110` bundled, `PLAN-111` modifier does not bypass, `PLAN-112` units over limit, `PLAN-129` timely filing, `PLAN-130` no price for place of service, `PLAN-131` not covered on date of service, `PLAN-145` above fee schedule, `PLAN-301` appeal out of time; `MEMB-201` deductible, `MEMB-202` coinsurance |
 | `appealable_laws.csv` | `law, appealable, evidence_field` | 6 | `ADJ-1` yes `proof_of_receipt_date`; `ADJ-4` yes `coverage_correction`; `EDT-2` no; `EDT-1` no; `EDT-3` yes `units_correction`; `ADJ-2` yes `pos_correction` |
-| `members.jsonl` | `member_id, dob, plan_id, coverage_start, coverage_end, date_of_death, deductible_met_cents` | 40 | no names, no addresses; a `sex` field, `F` or `M`, was added by data review R1 (§9); the age and sex edits of COD-5 still ship off. Ages on the fixture dates cover 0, 1, 9, 14, 15, 17, 18, 64, 65, 90; two 29 February birthdays; one date of death; one coverage end inside the fixture period; at least 2 `QF-STANDARD` members have `deductible_met_cents` 100000, so the 3500 bps rate is reached on small lines (§7.8) |
+| `members.jsonl` | `member_id, dob, plan_id, coverage_start, coverage_end, date_of_death, deductible_met_cents` | 40 | no names, no addresses; a `sex` field, `F` or `M`, was added by data review R1 (§9); the age and sex edits of COD-5 still ship off. Ages on the fixture dates cover 0, 1, 9, 14, 15, 17, 18, 64, 65, 90; two 29 February birthdays; one date of death; one coverage end inside the fixture period; at least 2 `QF-STANDARD` members have `deductible_met_cents` 100000, so the 3500 bps rate is reached on small lines (§7.8); 36 of the 40 members start with the deductible met (50000), and 4 do not and have one or two claims each (W3-F-1, §10.3) |
 | `providers.jsonl` | `npi, network` | 12 | no names. Includes the audit pair `1900000028` and `1900000036` |
 
 ## 4. Fixture claims (`data/fixtures/claims.jsonl`)
@@ -118,7 +118,7 @@ clean claims fall under FY2026 (before 2026-10-01) and exactly 90 under FY2027.
 |---|---|
 | Diagnoses | 1 to 4 per claim from a curated list of 40 to 60 real codes (distinct codes across the clean claims, inclusive), each checked billable in the release for its date; at least 30 claims carry a 7-character code, at least 8 a placeholder X (`T360X1A`, `W010XXA`), at least 6 a code that is billable in only one release, on a date when it is billable: `M722` before 2026-10-01 on at least 3 claims, `M7221` on or after it on at least 3 (only these two codes count) |
 | Procedures | 1 to 3 lines; exactly the 25 HCPCS Level II codes in `fee_schedule.csv` (among them `G0008`, `G0009`, `G0438`, `G0439`, `G0101`, `Q0091`, `J0696`, `J1100`, `J3420`, `A4253`, `E0114`) and exactly its 30 `ZZ` codes, each of the 55 used at least once and no other code |
-| Realism | diagnosis and procedure plausibly go together (every claim with `J0696` carries `N390`, `J189` or `L03115`; every claim with `G0438` or `G0439` has `Z0000` first; at least one claim of each kind); each line's billed amount is between 60 and 140 percent, inclusive, of fee times units, the fee being the `fee_schedule.csv` row for the code, the line's rate class and the date of service; reviewed by the adversarial data cell with a clinical-coding checklist |
+| Realism | diagnosis and procedure plausibly go together (every claim with `J0696` carries `N390`, `J189` or `L03115`; every claim with `G0438` or `G0439` has `Z0000` first; at least one claim of each kind); each line's billed amount is between 60 and 140 percent, inclusive, of fee times units, the fee being the `fee_schedule.csv` row for the code, the line's rate class and the date of service (one provider charges one amount per unit for a code and rate class, drawn once at 90 to 140 percent of the fee, so about a fifth of the lines are billed under the fee, W3-F-9); reviewed by the adversarial data cell with a clinical-coding checklist |
 | Built-in positives | exactly 4 legitimate `RT` and `LT` pairs, each pair two one-line claims that differ only in claim ID and modifier (INT-2); exactly 12 claims from the two audit providers, 6 each (AUD-1; §7.8); exactly 3 claims received exactly on the anniversary (ADJ-1); exactly 6 one-line claims whose coinsurance at 3500 bps lands on a half cent (G-2; the amount is defined in §7.8); lines at POS `10`, `02`, `22` (ADJ-2); a deleted pair billed after its deletion date (EDT-1); a legitimate bypass on an indicator-1 pair (EDT-2); `XU` on `ZZ150` with `ZZ151` after 2025-10-01, which passes because no pair is active (EDT-2); unit totals exactly at a limit (EDT-3) |
 
 **The 36 edge cases**, one row per refusal a law names (every one is refused; a case that passes belongs in the table above):
@@ -421,25 +421,30 @@ The same code on the same fixtures gives the same bytes; changing a stage or a t
 | `adjudicated.jsonl` | the adjudication stage's output for the batch: 215 adjudicated-claim records, input order | S-4, appeals |
 | `readjudicated.jsonl` | the adjudication stage's output for the corrected appeal claims (W3-3), one record per appeal that carries correcting evidence, in appeal order | S-4, appeals |
 | `pipeline.jsonl` | every audited claim (215) plus every reject (21), one canonical line each, sorted as text | P-3 |
-| `counts.json` | `{"claims_in", "intake": {in, out, rejected}, "coding": {in, out, rejected}, "edits": {in, out, denied_lines}, "adjudication": {in, out, denied_lines}, "audit": {in, out, findings}}` | P-1 |
+| `counts.json` | `{"claims_in", "intake": {in, out, rejected}, "coding": {in, out, rejected}, "edits": {in, out, denied_lines}, "adjudication": {in, out, denied_lines}, "audit": {in, out, findings, claims_with_findings}}` | P-1 |
 | `control-totals.json` | `{"plan": T, "members": {member_id: T}}` where `T` is `{billed_cents, paid_cents, PLAN_cents, MEMB_cents}` summed over lines | P-2 |
 
 The two JSON files are written with sorted keys and two-space indentation, so a diff reads well. `audit.findings` counts
-the findings written on claims (a finding is written on every claim in its evidence, AUD-2), not distinct findings.
+distinct findings, as AUD-2 says ("A count of findings counts distinct findings"); `audit.claims_with_findings` counts the
+claims that carry one. A finding is written on every claim in its evidence, so the same finding sits on several claims: 2
+findings, 9 claims with findings. P-1 checks both (review W3-F-2).
 
 **`readjudicated.jsonl` input.** For each distinct appeal in `appeals.jsonl` the generator takes the claim as coding wrote it
 and applies the one correction the evidence names: `proof_of_receipt_date` becomes the claim's `received_date`;
-`units_correction` becomes the appealed line's `units` (billed amount unchanged); `pos_correction` becomes its `pos`;
+`units_correction` becomes the appealed line's `units`, and the line's billed amount shrinks with them, `floor(billed * new_units
+/ old_units)`, so the provider is not paid for units it gave up (W3-F-6); `pos_correction` becomes its `pos`;
 `coverage_correction` becomes the member's `coverage_end` in a copy of `data/plan` under `out/` (coverage is a plan
 table, not a claim field). The corrected claim then runs through the real edits and adjudication stages. An appeal with a
 `note` only has nothing to correct and writes no record. This is not the appeals decision (APL-1, APL-2): a dismissed appeal
-(APL-0011, day 181) still has a corrected claim, which appeals ignores. Two results to know: claim 141's corrected line
-pays 0 with no denial (the member share takes the whole allowed amount: a deductible, not a denial), and claim 236 stays
-denied after the correction, because `units_correction` 6 fixes line 1 but the three lines still total 14 units against a limit
-of 6 (EDT-3 sums across lines).
+(APL-0011, day 181) still has a corrected claim, which appeals ignores. Two results to know: claim 145 (APL-0001, the ADJ-1
+case) pays 7020 once corrected, because its member has met the deductible (W3-F-4); and claim 210 (APL-0011) stays denied after
+the correction, because `units_correction` 2 takes line 1 from 4 units to 2, but the three lines still total 2 + 4 + 4 = 10
+units against a limit of 6 (EDT-3 sums across lines; W3-F-5: the earlier value 6 raised line 1 from 4 units and the sentence
+"fixes line 1" was wrong, because line 1 was never the one over).
 
-**Counts against the design targets in section 4.** Observed with `./lab run pipeline` at the revision in
-`acceptance/GREEN-RUN-W3.md`; nothing in the data was changed to reach a target.
+**Counts against the design targets in section 4.** Observed with `./lab run pipeline` after the W3 regeneration (§10.3,
+`spec/DATA-FIX-W3.md`). The data fixes of §10.3 changed money and claim numbers, not one count below: the edge cases are
+the same 36, so every count in this table is as it was before the regeneration, except the audit row, which now reads 2.
 
 | Count | Design target | Observed | Difference |
 |---|---:|---:|---|
@@ -447,19 +452,44 @@ of 6 (EDT-3 sums across lines).
 | Intake rejects | 9 | 9 | none (INT-1 3, INT-2 2, INT-3 4, as in the edge-case table) |
 | Coding rejects | 12 | 12 | none (COD-2 3, COD-3 4, COD-4 2, COD-5 3) |
 | Claims reaching edits, adjudication, audit | 215 | 215 | none |
-| Audit findings | 2 | 9 | the target counts distinct findings (2: one `bypass-saturation`, one `units-ceiling`); `counts.json` counts findings written on claims, and AUD-2 writes each finding on every claim in its evidence: 6 + 3 = 9 |
+| Audit findings | 2 | 2 | distinct findings, as AUD-2 counts them: one `bypass-saturation` (6 claims), one `units-ceiling` (3 claims). `counts.json` also carries `claims_with_findings`, 9: AUD-2 writes each finding on every claim in its evidence, so 6 + 3 placements (W3-F-2) |
 | Edit-denied lines | no target | 13 | the 10 edge claims of EDT-1 (3), EDT-2 (2), EDT-3 (5) hold 13 denied lines, because EDT-3 denies every line of the code that is over its limit (8 lines on 5 claims) |
-| Adjudication-denied lines | no target | 18 | the 13 above plus ADJ-1 (2), ADJ-2 (1), ADJ-4 (2), one line each |
+| Adjudication-denied lines | no target | 18 | the 13 above plus ADJ-1 (2), ADJ-2 (1), ADJ-4 (2), one line each. The two denied-line counts are cumulative, not additive: the 13 edit denials are inside the 18 (review W3-F-16) |
+| Plan paid, share of allowed | more than half (review W3-F-1) | 79.8 percent | plan paid 19,269.19 of 24,161.45 allowed; the member share of allowed is 4,892.26: deductible 586.29, coinsurance 4,305.97. Before the fix: 36.9 percent (7,475.07 of 20,252.23) |
 
-The audit difference is a difference in what is counted, not a product bug: both findings are the two the data was built to
-carry (provider `1900000028`, 6 of 6 column-two claims with `XS`, and three `ZZ310` claims over the limit), and the twin providers
-stay clean. If the design wants the number 2 in `counts.json`, P-1 must count distinct findings; that changes the test, which
-is a decision for the owner (see `acceptance/GREEN-RUN-W3.md`, ASK 2).
+The audit row no longer differs: both findings are the two the data was built to carry (provider `1900000028`, 6 of 6
+column-two claims with `XS`, and three `ZZ310` claims over the limit), and the twin provider `1900000036` stays clean.
+`control-totals.json` covers the 215 audited claims only: the 21 rejected claims billed 2,426.86, which is in no total
+(review W3-F-16).
 
 ### 10.2 Orchestrator amendments after wave 3 green (2026-12-09)
 
 1. **Size budget.** The six goldens in `data/expected/` add about 512 KB; `data/` is 13,644,115 bytes. The cap in
    `tests/data/test_provenance.py` rises from 13,500,000 to 14,000,000. The goldens are read by tests, not by learners.
+   After the W3 regeneration (§10.3) `data/` is 13,638,025 bytes, 6,090 fewer; the cap stays at 14,000,000, with the same reason.
 2. **Audit findings, 2 against 9.** The §4 target counts *distinct* findings (2). AUD-2 writes each finding on every
    claim in its evidence, so the batch holds 9 finding placements (6 + 3). P-1 conserves records, so it counts the 9
    placements; the §4 target stays at 2 distinct findings. Both numbers are in §10.1's table.
+   **Superseded by review W3-F-2 (§10.3 item 2):** `counts.json` now carries both, `findings` 2 and `claims_with_findings` 9,
+   and P-1 checks both; the sentence "P-1 counts the 9 placements" no longer holds.
+
+### 10.3 Data fixes after review W3 (2026-12-09)
+
+Review: `spec/DATA-REVIEW-W3.md`. All nine findings F-1 to F-9 are fixed in the generators and the data is regenerated (`bun
+tools/gen-plan.ts`, `bun tools/gen-fixtures.ts --seed 1 --out data/fixtures`, `./lab run pipeline`, `bun tools/gen-expected.ts`,
+and the contract examples rebuilt from the same output). No law changed. `spec/DATA-FIX-W3.md` has the finding-by-finding record,
+the commands and the table of changed expected values. What it settles here:
+
+1. **Members start with the deductible met (F-1).** `members.jsonl`: 36 of 40 members have `deductible_met_cents` 50000 (the
+   `QF-STANDARD` in-network deductible and the `QF-PLUS` out-of-network one); the two half-cent members keep 100000; four members
+   (`ZZM000000009` 25000, `ZZM000000014` 0, `ZZM000000023` 40000, `ZZM000000027` 15000) have not met it. ADJ-3 starts every claim
+   from the amount left and never carries it (R-22), so each of the four has one or two claims, in network except `ZZM000000009`
+   (out of network, where 25000 is left), built so that a member's summed `MEMB-201` never exceeds what is left.
+2. **`counts.json`** has `audit.findings` 2 and `audit.claims_with_findings` 9 (F-2, AUD-2).
+3. **The claims write some diagnoses dotted or in lower case (F-3):** 30 claims, among them the two the contract examples are
+   built from, so COD-1 and S-1 act on visible data. The examples now equal the pipeline's records for those claims.
+4. **Appeals (F-4, F-5, F-6):** the first appeal is on a claim of a member who has met the deductible and pays 7020; the day-181
+   appeal corrects line 1 from 4 units to 2, and the claim stays over its limit; a units correction scales the billed amount.
+5. **Colon checks are in person (F-7):** `zz-screening` is two rows, `Z0000` at `11|10|02|19` and `Z1211` at `11|19`.
+6. **Edge claims carry a diagnosis their codes allow (F-8)**, and `ZZ900` has a story (`zz-retired`).
+7. **One charge per provider, code and rate class (F-9)**, drawn once at 90 to 140 percent of the fee.

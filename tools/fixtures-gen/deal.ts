@@ -43,13 +43,15 @@ function extraCodes(ctx: Ctx, codes: string[], dx: string, m: Member, age: numbe
 }
 
 // Content for the first procedure on a date of service, or undefined when no member fits (the caller tries another day).
-export function dealClaim(ctx: Ctx, first: string, dos: string, forcedDx?: string): Content | undefined {
-  const member = findMember(ctx, dos, (m, age) => onceOk(ctx, m.id, first, []) && ctx.sc.dxOptions(first, age, m.sex).some((d) => billableOn(ctx.t, d, dos) && (forcedDx === undefined || d === forcedDx)));
+// `only` names a member who has not met the deductible (W3-F-1); without it the member is one who has.
+export function dealClaim(ctx: Ctx, first: string, dos: string, forcedDx?: string, only?: Member): Content | undefined {
+  const member = findMember(ctx, dos, (m, age) => onceOk(ctx, m.id, first, []) && ctx.sc.dxOptions(first, age, m.sex).some((d) => billableOn(ctx.t, d, dos) && (forcedDx === undefined || d === forcedDx)), only);
   if (member === undefined) return undefined;
   const age = ageAt(member.dob, dos);
   const options = ctx.sc.dxOptions(first, age, member.sex).filter((d) => billableOn(ctx.t, d, dos) && (forcedDx === undefined || d === forcedDx));
   const primary = leastUsed(ctx, "d", options);
-  const pos = leastUsed(ctx, "o", ctx.sc.posOptions(first, primary, age, member.sex));
+  // The place is the one this procedure has used least, so a service that may be in person or by video turns up both ways (W3-F-15).
+  const pos = leastUsed(ctx, "q", ctx.sc.posOptions(first, primary, age, member.sex).map((p) => `${first}|${p}`)).split("|")[1]!;
   const codes = extraCodes(ctx, [first], primary, member, age, pos);
   const lines = codes.map((code) => priced(ctx, code, dos, pos, unitsFor(ctx, code)));
   return { member, dx: [primary, ...(codes.some((c) => WALKING_AIDS.includes(c)) ? [] : secondaries(ctx, primary, age, dos))], lines };

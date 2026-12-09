@@ -57,7 +57,14 @@ function counts(): Rec {
       in: edited.length, out: adjudicated.length,
       denied_lines: sum(adjudicated.map((r) => r.adjudication.lines.filter((l: Rec) => "denial" in l).length)),
     },
-    audit: { in: adjudicated.length, out: audited.length, findings: sum(audited.map((r) => r.audit.findings.length)) },
+    // AUD-2: "A count of findings counts distinct findings". A finding is written on every claim in its evidence, so the same
+    // finding sits on several claims: `findings` counts each once, `claims_with_findings` counts the claims that carry one
+    // (the placements). P-1 conserves records, so it checks both (W3-F-2).
+    audit: {
+      in: adjudicated.length, out: audited.length,
+      findings: new Set(audited.flatMap((r) => r.audit.findings.map((f: Rec) => canon(f)))).size,
+      claims_with_findings: audited.filter((r) => r.audit.findings.length > 0).length,
+    },
   };
 }
 
@@ -91,8 +98,11 @@ function readjudicated(): string[] {
     const line = claim.lines.find((l: Rec) => l.line === appeal.line) as Rec;
     let plan = "data/plan";
     if (ev.proof_of_receipt_date !== undefined) claim.received_date = ev.proof_of_receipt_date;
-    else if (ev.units_correction !== undefined) line.units = ev.units_correction;
-    else if (ev.pos_correction !== undefined) line.pos = ev.pos_correction;
+    else if (ev.units_correction !== undefined) {
+      // W3-F-6: the provider cannot be paid for the units it gave up, so the charge shrinks with them (whole cents, rounded down).
+      line.billed_cents = Math.floor((line.billed_cents * ev.units_correction) / line.units);
+      line.units = ev.units_correction;
+    } else if (ev.pos_correction !== undefined) line.pos = ev.pos_correction;
     else if (ev.coverage_correction !== undefined) {
       plan = `out/plan-${appeal.appeal_id}`;
       cpSync(join(ROOT, "data/plan"), join(ROOT, plan), { recursive: true });

@@ -2,7 +2,7 @@
 import { addDays, ageAt } from "./dates";
 import type { Ctx } from "./ctx";
 import { dayIn } from "./deal";
-import { covered } from "./tables";
+import { covered, settled } from "./tables";
 import { anyDay, edge, flat, AFTER, BEFORE } from "./edge-base";
 import { fictionalCheckDigit, fictionalNpi, realNpiCheckDigit } from "../ids";
 
@@ -44,7 +44,7 @@ function coding(ctx: Ctx): void {
   for (const [code, age] of [["Z00129", 18], ["Z3800", 1], ["O0900", 65]] as const) {
     // A member of exactly that age is free on only some days: try days until one has one.
     const dos = Array.from({ length: 40 }, () => dayIn(ctx, "2026-06-15", "2026-12-05"))
-      .find((d) => ctx.t.members.some((m) => covered(m, d) && ageAt(m.dob, d) === age && !ctx.used.has(`${m.id}|${d}`)));
+      .find((d) => ctx.t.members.some((m) => settled(ctx.t, m) && covered(m, d) && ageAt(m.dob, d) === age && !ctx.used.has(`${m.id}|${d}`)));
     edge(ctx, "COD-5", `cod5-${code}`, { dos: dos ?? "2026-06-15", wish: { exactAge: age }, dx: [code] });
   }
 }

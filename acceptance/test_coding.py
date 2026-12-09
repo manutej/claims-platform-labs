@@ -383,7 +383,7 @@ def test_malformed_code_is_refused_and_later_claims_are_still_coded(
     bad = _example_claim()
     bad["claim_id"] = "CLM-2026-000901"
     bad["diagnoses"] = [{"raw": "s72001ab", "seq": 1}]
-    good = _example_claim()  # CLM-2026-000171, accepted
+    good = _example_claim()  # accepted
     rejects_path = tmp_path / "rejects.jsonl"
     with rejects_path.open("w", encoding="utf-8") as rejects:
         status = run([json.dumps(bad), json.dumps(good)], registry, AGE_EDITS, rejects)
@@ -391,7 +391,7 @@ def test_malformed_code_is_refused_and_later_claims_are_still_coded(
     out_lines = capsys.readouterr().out.splitlines()
     coded = [json.loads(line) for line in out_lines]
     # The valid claim is coded and written to stdout.
-    assert [c.get("claim_id") for c in coded] == ["CLM-2026-000171"]
+    assert [c.get("claim_id") for c in coded] == [good["claim_id"]]
     # The malformed claim is one reject record with the claim ID and a law and reason (G-6). The law ID is ASK 7.
     rejected = [json.loads(line) for line in rejects_path.read_text().splitlines()]
     assert [r.get("claim_id") for r in rejected] == ["CLM-2026-000901"]

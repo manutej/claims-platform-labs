@@ -1,6 +1,7 @@
 // Puts the pieces together: 200 clean claims, 36 edge cases, file order, ids, labels and appeals.
 import { buildAppeals } from "./appeals";
 import { newCtx, type Ctx } from "./ctx";
+import { writeRaw } from "./dx";
 import { intakeAndCodingEdges } from "./edge-intake";
 import { planEdges } from "./edge-plan";
 import { jsonLines, toFhir, type Claim } from "./model";
@@ -29,6 +30,7 @@ export function build(seed: number, root: string): Output {
   cleanClaims(ctx);
   intakeAndCodingEdges(ctx);
   planEdges(ctx);
+  writeRaw(ctx);
   selfCheck(ctx);
   scenarioCheck(ctx);
   const ordered: Claim[] = [...ctx.claims].sort((a, b) => (a.created === b.created ? a.seq - b.seq : a.created < b.created ? -1 : 1));

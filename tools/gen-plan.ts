@@ -128,8 +128,16 @@ const DOBS: string[] = [
 
 // DATA.md section 3 and 7.8: exactly 2 QF-STANDARD members (adults, covered throughout the fixture period, alive,
 // still enrolled) have met the 100000 out-of-network deductible, so the 3500 bps half-cent witness fits a small line.
-// The pattern below puts 100000 on QF-PLUS members only, so it is raised here for these two.
 const STANDARD_DEDUCTIBLE_MET = new Set([16, 19]);
+
+// Data review W3-F-1. ADJ-3 starts every claim from the deductible left and never carries what one claim used to the next (R-22),
+// so a member who starts below the deductible and has many claims pays it again on each. Most members therefore start with the
+// deductible met: 50000, the QF-STANDARD in-network deductible and the QF-PLUS out-of-network one (a QF-PLUS member may go out,
+// so 25000 would leave 25000 to be charged again on every out-of-network claim). Four members do not (index: amount met), and the
+// fixture generator gives each of them one or two claims, so the deductible shows without being paid twice. Index 8 keeps its
+// 25000: the adjudication test of R-22 reads it.
+const FULL_DEDUCTIBLE_MET = 50000;
+const DEDUCTIBLE_NOT_MET: Record<number, number> = { 8: 25000, 13: 0, 22: 40000, 26: 15000 };
 
 function members(): string {
   const rows = DOBS.map((dob, i) => {
@@ -142,7 +150,7 @@ function members(): string {
       coverage_start: born2025on ? dob : i % 7 === 6 ? "2026-01-01" : "2025-01-01",
       coverage_end: i === 15 ? "2026-05-31" : null,
       date_of_death: i === 12 ? "2026-03-15" : null,
-      deductible_met_cents: STANDARD_DEDUCTIBLE_MET.has(i) ? 100000 : [0, 10000, 25000, 50000, 0, i % 3 === 2 ? 50000 : 100000][i % 6]!,
+      deductible_met_cents: STANDARD_DEDUCTIBLE_MET.has(i) ? 100000 : (DEDUCTIBLE_NOT_MET[i] ?? FULL_DEDUCTIBLE_MET),
       sex: i % 2 === 0 ? "F" : "M", // data review R1 (F-2): the scenario table's sex column checks against this
     };
   });

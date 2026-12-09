@@ -71,7 +71,11 @@ const ZZ_BANDS: Record<string, Band[]> = {
   "therapy service": [
     { dx: ["M2550", "M5450", "M722", "M7221", "G8929", "S93401A", "S8010XA", "S8990XA"], age: [18, 120], pos: "11|12|19|22" },
   ],
-  "screening service": [{ dx: ["Z0000", "Z1211"], age: [45, 120], pos: "11|10|02|19" }],
+  // W3-F-7: a checkup may be by video (10) or at another telehealth place (02); a colon check is a procedure, in person only.
+  "screening service": [
+    { dx: ["Z0000"], age: [45, 120], pos: "11|10|02|19" },
+    { dx: ["Z1211"], age: [45, 120], pos: "11|19" },
+  ],
 };
 
 function fictional(zz: ZzCode[]): Row[] {
@@ -88,8 +92,8 @@ export function scenarioRows(zz: ZzCode[]): string[][] {
 
 // One plain sentence per scenario id, so a learner reads the story without a code lookup (data review R2, LOAD).
 export const STORIES: [string, string][] = [
-  ["flu-shot", "Flu shot given at the office, at home or in a clinic, for anyone from age 1; the visit reason is the shot itself"],
-  ["pneumonia-shot", "Pneumonia vaccine at the office, at home or in a clinic, from age 50"],
+  ["flu-shot", "Flu shot given at the office, at home or at a hospital outpatient clinic, for anyone from age 1; the visit reason is the shot itself"],
+  ["pneumonia-shot", "Pneumonia vaccine at the office, at home or at a hospital outpatient clinic, from age 50"],
   ["wellness-first-visit", "A person 65 or older has a first yearly wellness visit, in person or by video, once"],
   ["wellness-yearly-visit", "A person 66 or older has a later yearly wellness visit, in person or by video"],
   ["pelvic-breast-exam", "A woman from age 21 has a screening pelvic and breast exam"],
@@ -114,5 +118,6 @@ export const STORIES: [string, string][] = [
   ["zz-minor", "A fictional minor procedure for a skin infection, joint pain or a small injury"],
   ["zz-diagnostic", "A fictional test: poisoning, concussion or leg fracture at any age, chest and heart problems from 50"],
   ["zz-therapy", "A fictional therapy session for an adult with joint, back or foot pain or a minor injury"],
-  ["zz-screening", "A fictional screening for a person 45 or older: a checkup or a colon check"],
+  ["zz-screening", "A fictional screening for a person 45 or older: a checkup, in person or by video, or a colon check, in person only"],
+  ["zz-retired", "A fictional service the plan retired on 2026-09-30: its unit limit is zero, so every unit billed is over it"],
 ];

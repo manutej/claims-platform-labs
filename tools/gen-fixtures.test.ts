@@ -107,7 +107,10 @@ const memberOf = (c: Claim): string => patient(c).identifier![0]!.value;
 const dobOf = (c: Claim): string => patient(c).birthDate!;
 const billingNpi = (c: Claim): string => c.provider.identifier.value;
 const renderingNpi = (c: Claim): string => c.careTeam[0]!.provider.identifier.value;
-const dxCodes = (c: Claim): string[] => c.diagnosis.map((d) => d.diagnosisCodeableConcept.coding[0]!.code);
+const rawDx = (c: Claim): string[] => c.diagnosis.map((d) => d.diagnosisCodeableConcept.coding[0]!.code);
+// COD-1: trim, upper-case, remove one dot. A claim may write a diagnosis dotted or in lower case (W3-F-3); the checks below judge the code.
+const canonicalDx = (raw: string): string => raw.trim().toUpperCase().replace(".", "");
+const dxCodes = (c: Claim): string[] => rawDx(c).map(canonicalDx);
 const procOf = (i: Item): string => i.productOrService.coding[0]!.code;
 const modsOf = (i: Item): string[] => (i.modifier ?? []).map((m) => m.coding[0]!.code).sort();
 const posOf = (i: Item): string => i.locationCodeableConcept.coding[0]!.code;
@@ -703,6 +706,92 @@ describe("the deductible is paid once (data review W3-F-1, ADJ-3, R-22)", () => 
     // The deductible still shows somewhere: at least one claim of an unmet member allows more than the deductible left.
     const rows = deductibleRows().filter((r) => unmet.some((m) => m.member_id === r.member));
     expect(rows.some((r) => r.taken > 0)).toBe(true);
+  });
+});
+
+// ---------- data review W3: the other should-fix findings ----------
+
+describe("data review W3 (F-3 to F-9)", () => {
+  const appeals = (): { appeal_id: string; claim_id: string; line: number; decision_date: string; filed_date: string; evidence: Record<string, unknown> }[] =>
+    loadJsonl(gen, "appeals.jsonl") as never;
+  const claimById = (id: string): Claim => claims.find((c) => c.id === id)!;
+  const SCENARIOS = csvRows("scenarios.csv");
+  const metEverything = (m: Record<string, string | null>): boolean =>
+    BENEFITS.filter((b) => b.plan_id === m.plan_id && (m.plan_id === "QF-PLUS" || b.network === "in")).every((b) => Number(m.deductible_met_cents) >= Number(b.deductible_cents));
+
+  test("W3-F-3: about 30 claims write a diagnosis dotted or in lower case, and the two example claims write it as the examples do", () => {
+    const written = claims.filter((c) => rawDx(c).some((r) => r !== canonicalDx(r)));
+    expect(written.length).toBeGreaterThanOrEqual(28);
+    expect(written.length).toBeLessThanOrEqual(40);
+    const raws = written.flatMap(rawDx);
+    expect(raws.some((r) => r.includes("."))).toBe(true);
+    expect(raws.some((r) => r !== r.toUpperCase())).toBe(true);
+    for (const name of ["claim.01.json", "claim.02.json"]) {
+      const example = JSON.parse(readFileSync(join(CONTRACTS, "examples", name), "utf8")) as { claim_id: string; diagnoses: { raw: string }[] };
+      expect(example.diagnoses.map((d) => d.raw)).toEqual(rawDx(claimById(example.claim_id)));
+      expect(example.diagnoses.some((d) => d.raw !== canonicalDx(d.raw))).toBe(true);
+    }
+    for (const c of clean.filter((x) => AUDIT.has(billingNpi(x)))) expect(rawDx(c)).toEqual(dxCodes(c)); // the twins stay canonical
+  });
+
+  test("W3-F-4: the first appeal is on a claim of a member who has met the deductible, so overturning it can pay", () => {
+    const first = appeals()[0]!;
+    expect(first.appeal_id).toBe("APL-2027-0001");
+    expect(metEverything(memberRow(claimById(first.claim_id)))).toBe(true);
+  });
+
+  test("W3-F-5: a units correction lowers the units of its line; the one filed on day 181 still leaves the claim over its limit", () => {
+    const corrections = appeals().filter((a) => a.evidence.units_correction !== undefined);
+    expect(corrections.length).toBeGreaterThanOrEqual(2);
+    for (const a of corrections) {
+      const c = claimById(a.claim_id);
+      const line = c.item[a.line - 1]!;
+      const corrected = Number(a.evidence.units_correction);
+      expect(corrected).toBeLessThan(line.quantity.value);
+      if (daysBetween(a.decision_date, a.filed_date) === 181) {
+        const total = c.item.filter((i) => procOf(i) === procOf(line)).reduce((sum, i) => sum + (i === line ? corrected : i.quantity.value), 0);
+        expect(total).toBeGreaterThan(Number(UNIT_LIMITS.find((u) => u.code === procOf(line))!.limit));
+      }
+    }
+  });
+
+  test("W3-F-7: a colon check (Z1211) is billed in person, at place 11 or 19, never by video; the table says so", () => {
+    for (const r of SCENARIOS.filter((x) => x.dx_codes!.split("|").includes("Z1211"))) expect(r.pos_codes!.split("|").filter((p) => p === "02" || p === "10")).toEqual([]);
+    for (const c of claims.filter((x) => dxCodes(x)[0] === "Z1211")) for (const i of c.item) expect(["11", "19", "22"]).toContain(posOf(i));
+  });
+
+  test("W3-F-8: the first diagnosis of every claim that has no planted diagnosis fault is one the scenario table gives each line", () => {
+    const planted = new Set(["COD-2", "COD-3", "COD-4", "COD-5"]);
+    for (const c of claims.filter((x) => !planted.has(labels.get(x.id)!))) {
+      const age = ageAt(dobOf(c), claimDos(c));
+      const sex = memberRow(c).sex as string;
+      for (const i of c.item) {
+        const rows = SCENARIOS.filter((r) => r.procedure_code === procOf(i) && r.dx_codes!.split("|").includes(dxCodes(c)[0]!));
+        if (SCENARIOS.every((r) => r.procedure_code !== procOf(i)) || posOf(i) === "98") continue; // ZZ900 (retired) and POS 98 (ADJ-2) have no row by design
+        const ok = rows.some((r) => Number(r.min_age) <= age && age <= Number(r.max_age) && (r.sex === "any" || r.sex === sex) && r.pos_codes!.split("|").includes(posOf(i)));
+        expect([c.id, procOf(i), dxCodes(c)[0], age, sex, posOf(i), ok]).toEqual([c.id, procOf(i), dxCodes(c)[0], age, sex, posOf(i), true]);
+      }
+    }
+  });
+
+  test("W3-F-9: one provider charges one amount per unit for a code and rate class, and about a fifth of the priced lines are billed under the fee", () => {
+    const perUnit = new Map<string, Set<number>>();
+    let priced = 0;
+    let under = 0;
+    for (const c of claims.filter((x) => !["INT-3", "ADJ-2"].includes(labels.get(x.id)!))) {
+      for (const i of c.item) {
+        const rateClass = POS_CLASS.find((r) => r.pos === posOf(i))?.rate_class;
+        const base = feeFor(procOf(i), posOf(i), "2025-10-01");
+        if (rateClass === undefined || base === undefined) continue;
+        const key = `${billingNpi(c)}|${procOf(i)}|${rateClass}`;
+        perUnit.set(key, (perUnit.get(key) ?? new Set()).add(cents(i) / i.quantity.value));
+        priced += 1;
+        if (cents(i) < feeFor(procOf(i), posOf(i), i.servicedDate)! * i.quantity.value) under += 1;
+      }
+    }
+    expect([...perUnit].filter(([, v]) => v.size > 1).map(([k]) => k)).toEqual([]);
+    expect(under / priced).toBeGreaterThan(0.1);
+    expect(under / priced).toBeLessThan(0.3);
   });
 });
 

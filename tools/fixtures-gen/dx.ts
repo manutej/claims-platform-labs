@@ -2,6 +2,8 @@
 // comes from the scenario table (DATA.md section 9); this file only adds the second and third codes, and keeps them
 // clinically sane: nothing a child cannot have (F-3), nothing a mobility or surgical line cannot sit beside (F-4).
 import type { Ctx } from "./ctx";
+import type { Claim } from "./model";
+import { AUDIT } from "./tables";
 import type { Tables } from "./tables";
 import { billableOn } from "./tables";
 
@@ -41,3 +43,33 @@ export function secondaries(ctx: Ctx, primary: string, age: number, dos: string)
 
 // Every first diagnosis the scenario table can give, plus the external cause: each must turn up on a clean claim.
 export const curated = (t: Tables): string[] => [...new Set([...t.scenarios.flatMap((r) => r.dx), EXT])].sort();
+
+// W3-F-3: a claim does not always write its diagnoses as the canonical code. About 30 claims write them dotted (S72.001A), in
+// lower case (s72001a) or both, so COD-1 and S-1 have visible work to do. The two claims the contract examples are built from
+// are among them, written both ways.
+const SHOWN = ["example-hip", "edt3-zz310-b"];
+const KINDS = ["dotted", "lower", "both"] as const;
+const WRITTEN = 30;
+
+export function written(code: string, kind: (typeof KINDS)[number]): string {
+  const dotted = kind !== "lower" && code.length > 3 ? `${code.slice(0, 3)}.${code.slice(3)}` : code;
+  return kind === "dotted" ? dotted : dotted.toLowerCase();
+}
+
+export function writeRaw(ctx: Ctx): void {
+  const show = (c: Claim, kind: (typeof KINDS)[number]): void => { c.raw = c.dx.map((d) => written(d, kind)); };
+  for (const c of ctx.claims.filter((x) => SHOWN.includes(x.tag))) show(c, "both");
+  // The audit twins stay as they are: they are the same claims twice, and each is written once, canonically (AUD-1).
+  const audit = (c: Claim): boolean => (AUDIT as readonly string[]).includes(c.billing);
+  const pool = ctx.rng.shuffle(ctx.claims.filter((c) => c.label === "clean" && !SHOWN.includes(c.tag) && !audit(c)));
+  let n = SHOWN.length;
+  for (const c of pool) {
+    if (n >= WRITTEN) break;
+    const kind = KINDS[n % KINDS.length]!;
+    if (c.dx.every((d) => written(d, kind) === d)) continue; // nothing to show: try the next claim
+    show(c, kind);
+    n++;
+  }
+  // An INT-2 duplicate is an exact copy of its original, so it writes the diagnoses the same way.
+  for (const dup of ctx.claims.filter((c) => c.tag.startsWith("dup-"))) dup.raw = ctx.claims.find((c) => `dup-${c.tag}` === dup.tag)?.raw;
+}

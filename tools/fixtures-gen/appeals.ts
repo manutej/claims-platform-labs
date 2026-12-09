@@ -22,7 +22,7 @@ const SPECS: Spec[] = [
   { tag: "edt1-ZZ140", line: 2, filed: 22, evidence: note("separate service") }, // EDT-1: not appealable
   { tag: "r10", line: 1, filed: 8, evidence: note("please recheck") }, // a paid line: dismissed
   { tag: "adj1-400", line: 1, filed: 180, evidence: () => ({ proof_of_receipt_date: "2026-11-03" }) }, // day 180: considered
-  { tag: "edt3-zz310-c", line: 1, filed: 181, evidence: () => ({ units_correction: 6 }) }, // day 181: dismissed (APL-1)
+  { tag: "edt3-zz310-c", line: 1, filed: 181, evidence: () => ({ units_correction: 2 }) }, // day 181: dismissed (APL-1); 4 units become 2, so 2+4+4 is still over 6
 ];
 
 // APL-1 counts from the decision date, so a decision never predates the claim it decides (data review R1, F-7).

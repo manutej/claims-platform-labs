@@ -99,8 +99,14 @@ def _member_of(claim: JsonObj) -> str:
     return str(claim["contained"][0]["identifier"][0]["value"])
 
 
-def _dx_of(claim: JsonObj) -> list[str]:
+def _raw_dx_of(claim: JsonObj) -> list[str]:
+    """Diagnosis text in sequence order, exactly as the file holds it (W3-F-3: a claim may write it dotted or in lower case)."""
     return [str(d["diagnosisCodeableConcept"]["coding"][0]["code"]) for d in claim["diagnosis"]]
+
+
+def _dx_of(claim: JsonObj) -> list[str]:
+    """Diagnosis codes in sequence order, canonical: COD-1 trims, upper-cases and removes one dot (W3-F-3)."""
+    return [raw.strip().upper().replace(".", "", 1) for raw in _raw_dx_of(claim)]
 
 
 def _lines_of(claim: JsonObj) -> list[tuple[str, dt.date, str, int]]:
