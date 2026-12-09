@@ -266,3 +266,35 @@ Round 2 result: 16 of 18 R2 tests pass. Two stay red and need a ruling; neither 
 
 - ASK-R2-A `test_load_scenario_table_has_at_most_40_rows`: `scenarios.csv` has 71 rows (28 scenarios). Two passing tests force more than 40: R1 requires one `procedure_code` per row, and the fixture test requires all 55 fee-schedule codes on clean claims, so at least 55 rows. Options: allow `|`-separated procedure codes in one row (changes the R1 matcher and the generator) or lift the cap to about 75.
 - ASK-R2-B `test_load_scenario_table_has_a_story_column`: the R1 test pins the header to exactly seven columns, so `story` cannot join `scenarios.csv`. The stories (28 plain sentences, one per scenario id) are in `data/plan/scenario_stories.csv` (`scenario_id,story`), generated and `--check`ed. Ruling needed: widen the R1 header test, or accept the companion file.
+
+## Data review R3 (`spec/DATA-REVIEW-R3.md`, findings R3-1 to R3-7, R3-12, R3-14)
+
+File: `tests/data/test_data_review_r3.py`. Reads committed data only; nothing edited, nothing committed.
+`spec/MUTATIONS.md` was not read.
+
+| Command | Collected | Passed | Failed | Skipped |
+|---|---:|---:|---:|---:|
+| `uv run pytest tests/data/test_data_review_r3.py -q` | 9 | 0 | 9 | 0 |
+| `uv run mypy --strict tests/data/test_data_review_r3.py` | clean ("no issues found in 1 source file") | | | |
+| `uv run ruff check tests/data/test_data_review_r3.py` | clean | | | |
+
+Failure line per test, in file order:
+
+- `test_r3_1_g0008_and_g0009_are_at_most_once_per_member_per_365_days` (R3-1): ZZM000000010 has G0009 on 000169 and 000218, five days apart
+- `test_r3_2_a_clean_claim_bills_at_most_one_walking_aid` (R3-2): 4 clean claims bill two walking aids (000066, 000157, 000177, 000202)
+- `test_r3_3_yearly_wellness_needs_an_earlier_first_visit_or_age_over_65` (R3-3): the `wellness-yearly-visit` row has min_age 65; ZZM000000009 has G0439 on 000108 with no earlier G0438 at age 65
+- `test_r3_4_frames_are_bought_at_most_once_per_member_per_365_days` (R3-4): ZZM000000030 has V2020 on 000036 and 000234
+- `test_r3_5_office_visit_and_screening_lines_bill_one_unit` (R3-5): 10 office or screening lines bill more than one unit (for example 000193 ZZ310 at 4)
+- `test_r3_6_catheter_tray_is_for_retention_not_cystitis_alone` (R3-6): the urinary-tray row lacks R339 and lists N30; 8 problems in total, including 000088, 000106, 000141
+- `test_r3_7_b12_injection_needs_a_b12_diagnosis` (R3-7): the b12-shot row lists D649 with no B12 code; 000195 and 000201 bill J3420 on D649 only
+- `test_r3_12_deductible_met_never_exceeds_the_plan_deductible` (R3-12): 6 QF-PLUS members show 100000 met against a plan deductible of 50000
+- `test_r3_14_licences_name_data_plan_and_data_fixtures` (R3-14): data/LICENSES.md does not name data/plan or data/fixtures
+
+Not tested, by record:
+
+1. Prose-only or low items with no checkable rule: R3-8, R3-9, R3-10, R3-13, R3-16, R3-17.
+2. R3-11, edge cases outside the scenario table: deliberate per the coordinator's ruling, so not tested.
+3. R3-15 (spec count of scenarios) and R3-18 (README and labels pointer): not in the round's list of checkable rules.
+4. R3-3 reading: a G0439 is allowed with an earlier clean G0438, or when the member is 66 or over on the earliest wellness visit. The scenario row must start at 66. The review states both, and this follows it.
+5. R3-12 reading: "the plan's deductible" is the largest deductible_cents among the plan's network rows (QF-PLUS: 50000). The stricter in-network reading (25000) would fail more members.
+6. R3-5 tests the units rule only. The review's "at most one office code per claim" is not in this test.
