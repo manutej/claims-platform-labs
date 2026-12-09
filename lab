@@ -1,0 +1,118 @@
+#!/bin/sh
+# lab: the one entry point. Usage: ./lab <setup|doctor|test|run|check|catchup|solution|budget>
+# POSIX sh only. LAB_DRY_RUN=1 prints the commands instead of running them.
+cd "$(dirname "$0")" || exit 1
+
+IDS="B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 F1 G1 S0 X1 X2"
+PY_MEMBERS="libs/contract-py parts/intake parts/coding parts/audit"
+
+usage() {
+  cat <<USAGE
+usage: lab <command>
+  setup            install everything (needs network), then run doctor
+  doctor           check python 3.12+, uv, java 21, wrapper, venv
+  test             run all tests, offline
+  run <part>       run a part or the pipeline (after wave 2)
+  check <ID>       check one exercise (after wave 4)
+  catchup <ID>     jump to an exercise start state (after wave 4)
+  solution <ID>    show the reference solution (after wave 4)
+  budget           line-count budget (needs bun)
+USAGE
+}
+
+# Print the command; run it unless LAB_DRY_RUN is set.
+step() {
+  echo "+ $*"
+  [ -n "$LAB_DRY_RUN" ] || "$@"
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# ok <name> <detail> | bad <name> <fix>: doctor result lines.
+ok() { echo "ok   $1: $2"; }
+bad() { echo "FAIL $1: $2"; failed=1; }
+
+python_ok() {
+  for py in python3.12 python3 python; do
+    have "$py" && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 12))' && return 0
+  done
+  return 1
+}
+
+cmd_doctor() {
+  failed=0
+  if python_ok; then ok python "3.12+ found"
+  else bad python "3.12+ not found. fix: install Python 3.12 (https://www.python.org/downloads/) or run: uv python install 3.12"; fi
+  if have uv; then ok uv "$(uv --version)"
+  else bad uv "not found. fix: install uv (https://docs.astral.sh/uv/getting-started/installation/)"; fi
+  if have java && java -version 2>&1 | grep -q 'version "21'; then ok java "21"
+  else bad java "JDK 21 not found. fix: install a JDK 21 (for example Temurin 21) and put it first on PATH"; fi
+  if [ -x ./mvnw ]; then ok wrapper "./mvnw present"
+  else bad wrapper "./mvnw missing or not executable. fix: run: chmod +x mvnw (or re-clone the repository)"; fi
+  if [ -x .venv/bin/python ] || [ -x .venv/Scripts/python.exe ]; then ok venv ".venv present"
+  else bad venv ".venv missing. fix: run: ./lab setup"; fi
+  if [ "$failed" = 0 ]; then echo "doctor: all checks passed"; else echo "doctor: failed"; return 1; fi
+}
+
+cmd_setup() {
+  step uv sync --frozen || exit 1
+  # No -DskipTests: running the tests once caches the test runner for offline use.
+  step ./mvnw -q -B package dependency:go-offline || exit 1
+  if [ -n "$LAB_DRY_RUN" ]; then echo "+ doctor"; else cmd_doctor; fi
+}
+
+cmd_test() {
+  rc=0
+  # shellcheck disable=SC2086
+  step env UV_OFFLINE=1 uv run --frozen pytest -q $PY_MEMBERS || rc=1
+  step ./mvnw -o -q verify || rc=1
+  return $rc
+}
+
+cmd_run() {
+  echo "usage: lab run <part|pipeline>   (no parts exist yet; available after wave 2)" >&2
+  return 2
+}
+
+known_id() {
+  for i in $IDS; do [ "$i" = "$1" ] && return 0; done
+  return 1
+}
+
+# Shared by check, catchup and solution.
+cmd_by_id() {
+  name=$1; id=$2
+  [ -n "$id" ] || { echo "usage: lab $name <ID>" >&2; return 2; }
+  if ! known_id "$id"; then
+    echo "unknown ID: $id" >&2
+    echo "known IDs: $IDS" >&2
+    return 2
+  fi
+  echo "lab $name $id is not available yet: it arrives with wave 4." >&2
+  return 2
+}
+
+cmd_budget() {
+  if ! have bun; then echo "budget: bun not found, skipping (install bun to run the budget check)"; return 0; fi
+  if [ ! -f tools/budget.ts ]; then echo "budget: tools/budget.ts not found, skipping"; return 0; fi
+  step bun tools/budget.ts
+}
+
+cmd=$1
+[ $# -gt 0 ] && shift
+case $cmd in
+  setup) cmd_setup ;;
+  "") usage ;;
+  help|-h|--help) usage ;;
+  *)
+    # Everything except setup is offline.
+    UV_OFFLINE=1; export UV_OFFLINE
+    case $cmd in
+      doctor) cmd_doctor ;;
+      test) cmd_test ;;
+      run) cmd_run "$@" ;;
+      check|catchup|solution) cmd_by_id "$cmd" "$1" ;;
+      budget) cmd_budget ;;
+      *) echo "unknown command: $cmd" >&2; usage >&2; exit 2 ;;
+    esac ;;
+esac

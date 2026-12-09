@@ -17,4 +17,14 @@ dev = [
   "ruff==0.17.6",
   "mypy==2.4.1",
   "jsonschema==4.26.0",
+  "claims-contract",
+  "claims-intake",
+  "claims-coding",
+  "claims-audit",
 ]
+
+[tool.uv.sources]
+claims-contract = { workspace = true }
+claims-intake = { workspace = true }
+claims-coding = { workspace = true }
+claims-audit = { workspace = true }

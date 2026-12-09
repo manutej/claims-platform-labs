@@ -124,6 +124,10 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "claims-audit" },
+    { name = "claims-coding" },
+    { name = "claims-contract" },
+    { name = "claims-intake" },
     { name = "jsonschema" },
     { name = "mypy" },
     { name = "pytest" },
@@ -134,6 +138,10 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "claims-audit", editable = "parts/audit" },
+    { name = "claims-coding", editable = "parts/coding" },
+    { name = "claims-contract", editable = "libs/contract-py" },
+    { name = "claims-intake", editable = "parts/intake" },
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "mypy", specifier = "==2.4.1" },
     { name = "pytest", specifier = "==9.2.0" },
