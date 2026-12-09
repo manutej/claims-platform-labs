@@ -53,3 +53,35 @@ The test helper follows `tools/ids.ts` (stem Luhn sum plus constant). The G-3 sc
    does not include the billing NPI.
 7. **Style.** ARCHITECTURE §8 says intake uses flake8 at 120 columns with no formatter. The brief asks for ruff and
    mypy --strict, which the tests pass; line length is kept at 120 or under.
+
+## Post-rulings (spec/WAVE2-RULINGS.md, commit a25a69b)
+
+Revision: `a25a69b` plus uncommitted changes (`acceptance/test_intake.py`, `parts/intake/tests/test_cli_smoke.py`,
+this file). Nothing committed.
+
+Command: `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_intake.py parts/intake -q -rfE`
+
+Counts: collected 5, failed 4, passed 1 (the existing skeleton test `test_package_exposes_version`), skipped 0.
+
+Mypy and ruff: `mypy --strict` and `ruff check` on the two red files are clean.
+G-3: `acceptance/test_global.py` is green (3 passed) after this change.
+
+Each red test fails on the first assertion, the console script check, which is an assertion and not an import or
+collection error:
+
+- `acceptance/test_intake.py::test_int1_check_digit_is_enforced`: `AssertionError: claims-intake is not installed in the workspace venv yet`. Red because the entry point is missing. The R-10 rendering-NPI case (billing 1900000010, rendering 1900000020, `INT-1` `INTK-001`) is in the test but not yet reached.
+- `acceptance/test_intake.py::test_int2_duplicate_key_includes_modifier_and_provider`: same assertion. Red because the entry point is missing. Expected values follow the amended INT-2 law (first claim in input order is kept; billing NPI not in the key).
+- `acceptance/test_intake.py::test_int3_amounts_exact_and_codes_from_table`: same assertion. Red because the entry point is missing. The R-9 ZZ900 boundaries (2026-09-30 accepted; 2026-10-01 and 2023-12-31 refused with `INT-3` `INTK-003`) and the R-37 check `lines[0]["dx"] == [1]` for claim 151 are in the test but not yet reached.
+- `parts/intake/tests/test_cli_smoke.py::test_cli_runs_on_fixture_slice_and_exits_zero`: same assertion. Red because the entry point is missing. The R-39 oracle (227 records on stdout, 9 in the rejects file, 236 together) is written but not yet reached.
+
+Ruling changes applied:
+- R-1 and R-7: every CLI call passes `--reference data`.
+- R-9: ZZ900 boundary claims added.
+- R-10: rendering-NPI refusal case added.
+- R-11: INT-1 wrong-digit example is `1900000020`, as already used.
+- R-37: each accepted record validates against `claim.schema.json` and each reject against `reject.schema.json`; claim 151 asserts `dx == [1]`.
+- R-39: smoke test asserts 227 out, 9 rejected, 236 total.
+- R-8, R-12 and R-13 need no test change.
+
+Limit: no test reaches a law value yet, because the console script does not exist. The post-rulings tests show the
+entry-point gap and nothing about the laws. This is the honest red for this stage.

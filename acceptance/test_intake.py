@@ -20,14 +20,18 @@ import json
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import jsonschema  # type: ignore[import-untyped]  # no types-jsonschema in the lock; adding it is a build change
 
 REPO = Path(__file__).resolve().parent.parent
 INPUT_SCHEMA = REPO / "contracts" / "claim-input.schema.json"
+CLAIM_SCHEMA = REPO / "contracts" / "claim.schema.json"
+REJECT_SCHEMA = REPO / "contracts" / "reject.schema.json"
+REFERENCE = REPO / "data"  # WAVE2-RULINGS R-1, R-7: intake reads its tables from --reference DIR
 CLI = Path(sys.executable).with_name("claims-intake")
 
 MEMBER = "ZZM000000042"  # ARCHITECTURE.md §3 internal-record example (fictional)
@@ -106,7 +110,7 @@ def _claim(
 
 
 def _run(tmp_path: Path, claims: list[dict[str, Any]], profile: str = "fictional") -> Run:
-    validator = jsonschema.Draft202012Validator(json.loads(INPUT_SCHEMA.read_text(encoding="utf-8")))
+    validator = jsonschema.Draft202012Validator(_schema(INPUT_SCHEMA))
     for claim in claims:
         errors = [error.message for error in validator.iter_errors(claim)]
         assert not errors, f"test input {claim['id']} is not a valid claim-input: {errors}"
@@ -116,7 +120,7 @@ def _run(tmp_path: Path, claims: list[dict[str, Any]], profile: str = "fictional
     rejects_path = run_dir / "rejects.jsonl"
     stdin_text = "".join(json.dumps(claim, sort_keys=True, separators=(",", ":")) + "\n" for claim in claims)
     proc = subprocess.run(
-        [str(CLI), "--profile", profile, "--rejects", str(rejects_path)],
+        [str(CLI), "--profile", profile, "--reference", str(REFERENCE), "--rejects", str(rejects_path)],
         input=stdin_text,
         capture_output=True,
         text=True,
@@ -131,7 +135,21 @@ def _run(tmp_path: Path, claims: list[dict[str, Any]], profile: str = "fictional
     assert len(accepted) + len(rejected) == len(claims), (
         f"G-6: {len(claims)} in, {len(accepted)} out, {len(rejected)} rejected"
     )
+    # CON-1: every record the stage writes validates against its schema (WAVE2-RULINGS R-37).
+    _assert_valid(accepted.values(), CLAIM_SCHEMA)
+    _assert_valid(rejected.values(), REJECT_SCHEMA)
     return Run(accepted=accepted, rejected=rejected)
+
+
+def _schema(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
+
+
+def _assert_valid(records: Iterable[dict[str, Any]], schema_path: Path) -> None:
+    validator = jsonschema.Draft202012Validator(_schema(schema_path))
+    for record in records:
+        errors = [error.message for error in validator.iter_errors(record)]
+        assert not errors, f"{record.get('claim_id')} does not validate against {schema_path.name}: {errors}"
 
 
 def _jsonl(text: str) -> list[dict[str, Any]]:
@@ -187,6 +205,11 @@ def test_int1_check_digit_is_enforced(tmp_path: Path) -> None:
     run = _run(tmp_path, [_claim("CLM-2026-000137", billing=cms_npi)])
     _assert_refused(run, "CLM-2026-000137", "INT-1", REASON_INT1)
 
+    # WAVE2-RULINGS R-10: INT-1 checks the rendering NPI as well as the billing NPI. The billing value is valid, the
+    # rendering value 1900000020 is not.
+    run = _run(tmp_path, [_claim("CLM-2026-000138", billing=BILLING, rendering="1900000020")])
+    _assert_refused(run, "CLM-2026-000138", "INT-1", REASON_INT1)
+
 
 def test_int2_duplicate_key_includes_modifier_and_provider(tmp_path: Path) -> None:
     base = [_line(1, "ZZ120", modifier="RT")]
@@ -230,6 +253,10 @@ def test_int3_amounts_exact_and_codes_from_table(tmp_path: Path) -> None:
         _claim("CLM-2026-000157", lines=[_line(1, "C5271", dos="2025-12-31", amount="185.00")]),
         # Derived from "on or after added": C5271 before its added date 2014-01-01 is refused.
         _claim("CLM-2026-000158", lines=[_line(1, "C5271", dos="2013-12-31", amount="185.00")]),
+        # WAVE2-RULINGS R-9: ZZ900 is active 2024-01-01 to 2026-09-30 inclusive (procedures_fictional.csv:42).
+        _claim("CLM-2026-000159", lines=[_line(1, "ZZ900", dos="2026-09-30", amount="185.00")]),
+        _claim("CLM-2026-000160", lines=[_line(1, "ZZ900", dos="2026-10-01", amount="185.00")]),
+        _claim("CLM-2026-000161", lines=[_line(1, "ZZ900", dos="2023-12-31", amount="185.00")]),
     ]
     run = _run(tmp_path, claims)
 
@@ -241,3 +268,8 @@ def test_int3_amounts_exact_and_codes_from_table(tmp_path: Path) -> None:
     _assert_refused(run, "CLM-2026-000156", "INT-3", REASON_INT3)
     _assert_accepted(run, "CLM-2026-000157")
     _assert_refused(run, "CLM-2026-000158", "INT-3", REASON_INT3)
+    _assert_accepted(run, "CLM-2026-000159")
+    _assert_refused(run, "CLM-2026-000160", "INT-3", REASON_INT3)
+    _assert_refused(run, "CLM-2026-000161", "INT-3", REASON_INT3)
+    # WAVE2-RULINGS R-37: intake writes every diagnosis seq of the claim on every line; the base claim has one.
+    assert _assert_accepted(run, "CLM-2026-000151")["lines"][0]["dx"] == [1]
