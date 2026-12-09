@@ -168,6 +168,15 @@ describe("content rules", () => {
   });
 });
 
+// DATA.md §7.8 (new cell 1.2b/1.4 rule): the 3500 bps out-of-network half-cent witness needs members who have met the
+// 100000 deductible. §7.8 says §3 asks for 2 such members; §3 line 106 says "at least 2". Asserted as exactly 2.
+describe("members and deductibles (DATA.md:106, §7.8)", () => {
+  test("exactly 2 QF-STANDARD members have met the 100000 out-of-network deductible (new)", () => {
+    const met = jsonl("members.jsonl").filter((m) => m.plan_id === "QF-STANDARD" && Number(m.deductible_met_cents) >= 100_000);
+    expect(met.length).toBe(2);
+  });
+});
+
 test("committed data/plan files equal the generator output (no hand drift)", () => {
   for (const [name, text] of Object.entries(plan)) expect(readFileSync(join(PLAN_DIR, name), "utf8")).toBe(text);
 });

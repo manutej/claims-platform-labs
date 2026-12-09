@@ -1,23 +1,21 @@
-// RED tests for cell 1.4: tools/gen-fixtures.ts (spec/DATA.md section 4). Written before the generator exists.
+// RED tests for cell 1.4: tools/gen-fixtures.ts (spec/DATA.md section 4), with the section 7 rulings applied.
 //
 // Contract under test:
 //   bun tools/gen-fixtures.ts --seed <n> --out <dir>
-//   writes <dir>/claims.jsonl (236 lines), <dir>/labels.jsonl (one line per claim), <dir>/appeals.jsonl (12 lines).
+//   writes exactly three files at the top of <dir>: claims.jsonl (236), labels.jsonl (236, same order),
+//   appeals.jsonl (12). Each is canonical JSON Lines (keys sorted, no insignificant spaces, final newline; DATA.md §7.2).
 //   Output is deterministic from the seed (same seed, same bytes).
 //
-// Every test that reads output first asserts the generator exited 0 and the file exists, so a missing generator
-// fails as an assertion (exit code 1 where 0 was expected), not as a module error.
+// Every test first asserts the generator exited 0 (beforeEach), so a missing generator fails as an assertion
+// (exit code 1 where 0 was expected), not as a module error.
 //
-// Assumptions the owner has not yet confirmed (listed as ASK in tests/data/RED-RUN-1.2b-1.4.md):
-//   A1. claims.jsonl lines use the FHIR-R4 subset of spec/ARCHITECTURE.md ("Input shape", lines 47-53): resourceType,
-//       id, created (received date), contained[Patient] (identifier[0].value = member ID, birthDate), provider and
-//       careTeam[0] (NPIs), diagnosis[] (coding[0].code), item[] (servicedDate, productOrService, modifier[],
-//       quantity.value, net.value as decimal text, locationCodeableConcept).
-//   A2. labels.jsonl lines are {"claim_id": ..., "case": ...} with case "clean" or a law ID such as "INT-1".
-//   A3. appeals.jsonl lines carry "appeal_id".
-//   A4. The intake input schema is not named anywhere in contracts/ (see the ASK test at the end).
+// Assumptions, now ruled in DATA.md §7.2 and §7.1:
+//   A1. claims.jsonl lines are claim-input records (contracts/claim-input.schema.json, the FHIR subset of
+//       contracts/FHIR-MAPPING.md). Accessors below read the 16 paths of that mapping.
+//   A2. labels.jsonl lines are {"case": ..., "claim_id": ...}: case is "clean" (200) or one of the 13 law IDs (36).
+//   A3. appeals.jsonl lines are contracts/appeal.schema.json records.
 //
-// Oracle: the counts and required cases written in DATA.md section 4 and the laws in spec/ONTOLOGY.md it cites.
+// Oracle: the counts and required cases written in DATA.md section 4, the §7 rulings, and the laws in spec/ONTOLOGY.md.
 // The generator's own output is never used as the expected value.
 
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
@@ -31,8 +29,13 @@ const REPO = resolve(import.meta.dir, "..");
 const PLAN = join(REPO, "data", "plan");
 const ICD = join(REPO, "data", "icd10cm");
 const ACCEPTANCE = join(REPO, "acceptance");
+const CONTRACTS = join(REPO, "contracts");
 const SEED = 1;
 const FY2027_START = "2026-10-01"; // DATA.md:83 and section 4: the FY2027 release is in force from this date
+const EDGE_LAWS = [
+  "INT-1", "INT-2", "INT-3", "COD-2", "COD-3", "COD-4", "COD-5", "EDT-1", "EDT-2", "EDT-3", "ADJ-1", "ADJ-2", "ADJ-4",
+];
+const AUDIT = new Set(["1900000028", "1900000036"]); // DATA.md §3 providers, AUD-1 (DATA.md §7.8)
 
 // ---------- generator runner ----------
 
@@ -52,7 +55,7 @@ function generate(seed: number): Gen {
   return { code: proc.exitCode, stderr: proc.stderr.toString(), out };
 }
 
-// ---------- shapes (assumption A1, A2, A3) ----------
+// ---------- shapes (assumptions A1 to A3) ----------
 
 interface Coding {
   coding: { code: string }[];
@@ -91,9 +94,8 @@ function loadClaims(gen: Gen): Claim[] {
   return loadJsonl(gen, "claims.jsonl") as Claim[];
 }
 
-function loadLabels(gen: Gen): Map<string, string> {
-  const rows = loadJsonl(gen, "labels.jsonl") as { claim_id: string; case: string }[];
-  return new Map(rows.map((r) => [r.claim_id, r.case]));
+function loadLabelRows(gen: Gen): { case: string; claim_id: string }[] {
+  return loadJsonl(gen, "labels.jsonl") as { case: string; claim_id: string }[];
 }
 
 function patient(c: Claim) {
@@ -112,7 +114,7 @@ const posOf = (i: Item): string => i.locationCodeableConcept.coding[0]!.code;
 const claimDos = (c: Claim): string => c.item[0]!.servicedDate;
 const cents = (i: Item): number => Math.round(Number(i.net.value) * 100);
 
-// ---------- reference tables (read from the vendored plan and ICD files; the generator's output is not used) ----------
+// ---------- reference tables (vendored plan and ICD files; the generator's output is never the oracle) ----------
 
 function csvRows(name: string): Record<string, string>[] {
   const lines = readFileSync(join(PLAN, name), "utf8").split("\n").filter((l) => l !== "" && !l.startsWith("#"));
@@ -138,9 +140,65 @@ const UNIT_LIMITS = csvRows("unit_limits.csv");
 const FEES = csvRows("fee_schedule.csv");
 const POS_CLASS = csvRows("pos_rate_class.csv");
 const BENEFITS = csvRows("benefits.csv");
-const MEMBERS = jsonlFile("members.jsonl");
 const BYPASS = new Set(csvRows("bypass_modifiers.csv").map((r) => r.modifier!));
-const AUDIT_NPIS = new Set(["1900000028", "1900000036"]); // DATA.md section 3 (providers) and AUD-1
+const MEMBERS = jsonlFile("members.jsonl");
+const PROVIDERS = jsonlFile("providers.jsonl");
+const networkOf = (npi: string): string | undefined => PROVIDERS.find((p) => p.npi === npi)?.network ?? undefined;
+const memberRow = (c: Claim) => MEMBERS.find((m) => m.member_id === memberOf(c))!;
+
+// Fee per DATA.md §7.7 and ADJ-2: the row for the code, the rate class of the line's POS, and the latest effective date
+// on or before the date of service.
+function feeFor(code: string, pos: string, dos: string): number | undefined {
+  const rateClass = POS_CLASS.find((r) => r.pos === pos)?.rate_class;
+  const row = FEES.filter((f) => f.code === code && f.rate_class === rateClass && f.effective_date! <= dos).sort((a, b) =>
+    a.effective_date! < b.effective_date! ? 1 : -1,
+  )[0];
+  return row === undefined ? undefined : Number(row.fee_cents);
+}
+function allowedCents(i: Item, dos: string): number | undefined {
+  const fee = feeFor(procOf(i), posOf(i), dos);
+  return fee === undefined ? undefined : Math.min(cents(i), fee * i.quantity.value);
+}
+
+// PTP active on a date: effective on or before it, and not after the deletion date when one is set (ADJ/EDT-1).
+const ptpActive = (p: Record<string, string>, dos: string): boolean =>
+  p.effective_date! <= dos && (p.deletion_date === "" || dos <= p.deletion_date!);
+const isCol2 = (i: Item): boolean => PTP.some((p) => p.column2 === procOf(i));
+const hasCol2 = (c: Claim): boolean => c.item.some(isCol2);
+
+// ---------- schema checks (DATA.md §7.1 and §7.2) ----------
+
+const SCHEMA_SCRIPT = `
+import json, sys
+import jsonschema
+validator = jsonschema.Draft202012Validator(json.load(open(sys.argv[1], encoding="utf-8")))
+lines = [ln for ln in open(sys.argv[2], encoding="utf-8").read().split("\\n") if ln]
+bad = []
+for n, ln in enumerate(lines, 1):
+    errs = sorted(validator.iter_errors(json.loads(ln)), key=lambda e: list(e.path))
+    if errs:
+        bad.append({"line": n, "error": errs[0].message})
+print(json.dumps({"lines": len(lines), "bad": bad}))
+`;
+
+function schemaReport(schemaFile: string, dataFile: string): { lines: number; bad: { line: number; error: string }[] } {
+  const raw = execFileSync("uv", ["run", "python", "-c", SCHEMA_SCRIPT, schemaFile, dataFile], {
+    cwd: REPO,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return JSON.parse(raw) as { lines: number; bad: { line: number; error: string }[] };
+}
+
+// Canonical JSON (DATA.md §7.2, G-5): keys sorted at every level, no insignificant spaces.
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (v !== null && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(v);
+}
 
 // ---------- date helpers ----------
 
@@ -183,7 +241,7 @@ beforeAll(() => {
   gen = generate(SEED);
   if (gen.code === 0) {
     claims = loadClaims(gen);
-    labels = loadLabels(gen);
+    labels = new Map(loadLabelRows(gen).map((r) => [r.claim_id, r.case]));
     clean = claims.filter((c) => labels.get(c.id) === "clean");
   } else {
     claims = [];
@@ -194,29 +252,51 @@ beforeAll(() => {
 
 const edge = (law: string): Claim[] => claims.filter((c) => labels.get(c.id) === law);
 
-// ---------- counts and files ----------
+// ---------- counts and files (DATA.md section 4, §7.2) ----------
 
 describe("counts and files (DATA.md section 4)", () => {
-  test("claims.jsonl has 236 claims (DATA.md:112)", () => {
+  test("claims.jsonl has 236 claims, ids CLM-2026-000001 to CLM-2026-000236 in file order (DATA.md:112, §7.2)", () => {
     expect(loadJsonl(gen, "claims.jsonl").length).toBe(236);
+    expect(claims.map((c) => c.id)).toEqual(Array.from({ length: 236 }, (_, i) => `CLM-2026-${String(i + 1).padStart(6, "0")}`));
   });
 
-  test("labels.jsonl has exactly one label per claim (DATA.md:146)", () => {
-    const rows = loadJsonl(gen, "labels.jsonl") as { claim_id: string }[];
+  test("labels.jsonl has one label per claim, in claim order, 200 clean and 36 edge (DATA.md:112, :146, §7.2)", () => {
+    const rows = loadLabelRows(gen);
     expect(rows.length).toBe(236);
-    expect(new Set(rows.map((r) => r.claim_id)).size).toBe(236);
+    expect(rows.map((r) => r.claim_id)).toEqual(claims.map((c) => c.id));
+    expect(rows.filter((r) => r.case === "clean").length).toBe(200);
+    const others = rows.filter((r) => r.case !== "clean");
+    expect(others.length).toBe(36);
+    for (const r of others) expect(EDGE_LAWS).toContain(r.case);
   });
 
-  // ASK (not asserted): DATA.md:112 says 200 clean and 36 edge. The EDT-2 "XU" row passes (DATA.md:136), so it is
-  // not one of "one row per refusal a law names" (DATA.md:124). Under that reading the split is 201 / 35 or the XU
-  // claim is clean; the count is ambiguous, so neither reading is asserted.
+  test("appeals.jsonl has 12 appeals: 11 distinct IDs, the 12th a byte repeat of an earlier one (DATA.md:149, §7.2)", () => {
+    const raw = readFileSync(join(gen.out, "appeals.jsonl"), "utf8").split("\n").filter((l) => l !== "");
+    expect(raw.length).toBe(12);
+    const ids = raw.map((l) => (JSON.parse(l) as { appeal_id: string }).appeal_id);
+    expect(new Set(ids).size).toBe(11);
+    expect(raw.slice(0, 11).includes(raw[11]!)).toBe(true);
+    const report = schemaReport(join(CONTRACTS, "appeal.schema.json"), join(gen.out, "appeals.jsonl"));
+    expect(report.bad).toEqual([]);
+  });
 
-  test("appeals.jsonl has 12 appeals with one repeated appeal ID (DATA.md:149)", () => {
-    const appeals = loadJsonl(gen, "appeals.jsonl") as { appeal_id: string }[];
-    expect(appeals.length).toBe(12);
-    const counts = new Map<string, number>();
-    for (const a of appeals) counts.set(a.appeal_id, (counts.get(a.appeal_id) ?? 0) + 1);
-    expect([...counts.values()].filter((n) => n > 1).length).toBe(1);
+  test("the output directory holds exactly the three files, each canonical JSON Lines (new, DATA.md §7.2)", () => {
+    expect(readdirSync(gen.out).sort()).toEqual(["appeals.jsonl", "claims.jsonl", "labels.jsonl"]);
+    for (const name of ["appeals.jsonl", "claims.jsonl", "labels.jsonl"]) {
+      const text = readFileSync(join(gen.out, name), "utf8");
+      expect(text.endsWith("\n")).toBe(true);
+      for (const line of text.split("\n").filter((l) => l !== "")) expect(line).toBe(canonical(JSON.parse(line)));
+    }
+  });
+
+  test("clean claims split 110 and 90 at 2026-10-01 (new, DATA.md:113, §7.6)", () => {
+    expect(clean.length).toBe(200);
+    expect(clean.filter((c) => claimDos(c) < FY2027_START).length).toBe(110);
+    expect(clean.filter((c) => claimDos(c) >= FY2027_START).length).toBe(90);
+  });
+
+  test("every line of a claim has one date of service (new, DATA.md §7.2)", () => {
+    for (const c of claims) for (const i of c.item) expect(i.servicedDate).toBe(claimDos(c));
   });
 });
 
@@ -233,6 +313,12 @@ describe("clean claims: the four rows of the table at DATA.md:117-122", () => {
     }
   });
 
+  test("Diagnoses: 40 to 60 distinct diagnosis codes in clean claims (new, DATA.md:119, §7.6)", () => {
+    const distinct = new Set(clean.flatMap(dxCodes)).size;
+    expect(distinct).toBeGreaterThanOrEqual(40);
+    expect(distinct).toBeLessThanOrEqual(60);
+  });
+
   test("Diagnoses: at least 30 claims carry a 7-character code (DATA.md:119)", () => {
     expect(clean.filter((c) => dxCodes(c).some((d) => d.length === 7)).length).toBeGreaterThanOrEqual(30);
   });
@@ -245,76 +331,133 @@ describe("clean claims: the four rows of the table at DATA.md:117-122", () => {
     expect(codes.has("W010XXA")).toBe(true);
   });
 
-  test("Diagnoses: at least 6 claims use a code that exists in only one release, M722 before and M7221 after (DATA.md:119)", () => {
-    // ASK: the row says "used on the right side of 2026-10-01" but its examples include M722 before the boundary.
-    // Asserted on the examples only.
-    const single = clean.filter((c) => {
-      const dos = claimDos(c);
-      return dos < FY2027_START ? dxCodes(c).includes("M722") : dxCodes(c).includes("M7221");
-    });
-    expect(single.length).toBeGreaterThanOrEqual(6);
+  test("Diagnoses: M722 before 2026-10-01 and M7221 on or after it, at least 3 each (DATA.md:119, §7.9)", () => {
+    // §7.9: a single-release code is billable in exactly one release. The two named codes show both directions.
+    const before = clean.filter((c) => claimDos(c) < FY2027_START && dxCodes(c).includes("M722")).length;
+    const after = clean.filter((c) => claimDos(c) >= FY2027_START && dxCodes(c).includes("M7221")).length;
+    expect(before).toBeGreaterThanOrEqual(3);
+    expect(after).toBeGreaterThanOrEqual(3);
+    expect(before + after).toBeGreaterThanOrEqual(6);
   });
 
-  test("Procedures: 1 to 3 lines, the eleven named HCPCS codes present, and ZZ codes used (DATA.md:120)", () => {
+  test("Procedures: 1 to 3 lines, and the codes used are exactly the 55 codes of fee_schedule.csv (DATA.md:120, §7.6)", () => {
     for (const c of clean) {
       expect(c.item.length).toBeGreaterThanOrEqual(1);
       expect(c.item.length).toBeLessThanOrEqual(3);
     }
-    const named = ["G0008", "G0009", "G0438", "G0439", "G0101", "Q0091", "J0696", "J1100", "J3420", "A4253", "E0114"];
+    const feeCodes = new Set(FEES.map((f) => f.code!));
+    expect(feeCodes.size).toBe(55);
+    const hcpcs = [...feeCodes].filter((c) => !c.startsWith("ZZ"));
+    const zz = [...feeCodes].filter((c) => c.startsWith("ZZ"));
+    expect(hcpcs.length).toBe(25);
+    expect(zz.length).toBe(30);
     const used = new Set(clean.flatMap((c) => c.item.map(procOf)));
+    expect([...used].sort()).toEqual([...feeCodes].sort());
+    const named = ["G0008", "G0009", "G0438", "G0439", "G0101", "Q0091", "J0696", "J1100", "J3420", "A4253", "E0114"];
     for (const code of named) expect(used.has(code)).toBe(true);
-    // ASK (not asserted): "about 25" HCPCS and "about 30" ZZ codes; no tolerance is stated.
-    expect([...used].some((code) => code.startsWith("ZZ"))).toBe(true);
   });
 
-  test("Realism: billed amounts 60 to 140 percent of the fee for the line's rate class (DATA.md:121)", () => {
-    // ASK: per unit (fee * units) or per line (fee)? Asserted per unit, the reading that fee_schedule.csv implies.
-    const classByPos = new Map(POS_CLASS.map((r) => [r.pos!, r.rate_class!]));
+  test("Realism: 0.60 to 1.40 of fee times units, both ends inclusive, and the two named pairings (DATA.md:121, §7.7)", () => {
     for (const c of clean) {
-      for (const item of c.item) {
-        const rateClass = classByPos.get(posOf(item));
-        expect(rateClass).toBeDefined();
-        const dos = item.servicedDate;
-        const fee = FEES.filter((f) => f.code === procOf(item) && f.rate_class === rateClass && f.effective_date! <= dos)
-          .sort((a, b) => (a.effective_date! < b.effective_date! ? 1 : -1))[0];
+      for (const i of c.item) {
+        const fee = feeFor(procOf(i), posOf(i), i.servicedDate);
         expect(fee).toBeDefined();
-        const ratio = cents(item) / (Number(fee!.fee_cents) * item.quantity.value);
-        expect(ratio).toBeGreaterThanOrEqual(0.6);
-        expect(ratio).toBeLessThanOrEqual(1.4);
+        const f = fee! * i.quantity.value;
+        const billed = cents(i);
+        expect(60 * f <= 100 * billed).toBe(true); // 0.60 * fee * units <= billed
+        expect(100 * billed <= 140 * f).toBe(true); // billed <= 1.40 * fee * units
       }
     }
-    // ASK (not asserted): "an injection code with an infection diagnosis" and "a preventive visit code with Z0000":
-    // no injection or preventive procedure is named. Z0000 is asserted on the diagnosis side only.
-    expect(clean.some((c) => dxCodes(c).includes("Z0000"))).toBe(true);
+    // §7.7 injection with infection: every clean claim with J0696 carries N390, J189 or L03115 (at least one claim).
+    const injection = clean.filter((c) => c.item.some((i) => procOf(i) === "J0696"));
+    expect(injection.length).toBeGreaterThanOrEqual(1);
+    for (const c of injection) expect(dxCodes(c).some((d) => ["N390", "J189", "L03115"].includes(d))).toBe(true);
+    // §7.7 preventive visit: every clean claim with G0438 or G0439 has Z0000 as its first diagnosis (at least one claim).
+    const wellness = clean.filter((c) => c.item.some((i) => ["G0438", "G0439"].includes(procOf(i))));
+    expect(wellness.length).toBeGreaterThanOrEqual(1);
+    for (const c of wellness) expect(dxCodes(c)[0]).toBe("Z0000");
   });
 
-  test("Built-in positives: at least four legitimate RT and LT pairs (INT-2 yes case) (DATA.md:122)", () => {
-    // ASK: whether a pair is two lines on one claim or two claims. Asserted as a lower bound that both readings meet.
-    const pairs = new Set<string>();
-    for (const c of clean) {
-      for (const a of c.item) {
-        for (const b of c.item) {
-          if (a === b || procOf(a) !== procOf(b) || a.servicedDate !== b.servicedDate) continue;
-          if (modsOf(a).includes("RT") && modsOf(b).includes("LT")) pairs.add(`${c.id}:${a.sequence}:${b.sequence}`);
-        }
-      }
+  test("Built-in positives: exactly 4 RT and LT pairs, as two one-line claims (DATA.md:122, §7.8)", () => {
+    // §7.8: a pair is two one-line clean claims with the same member, rendering NPI, DOS, procedure, units and billed
+    // amount, one with RT and one with LT. Counted across claims, not lines.
+    const oneLine = clean.filter((c) => c.item.length === 1);
+    const groups = new Map<string, Claim[]>();
+    for (const c of oneLine) {
+      const i = c.item[0]!;
+      const key = [memberOf(c), renderingNpi(c), claimDos(c), procOf(i), i.quantity.value, cents(i)].join("|");
+      groups.set(key, [...(groups.get(key) ?? []), c]);
     }
-    expect(pairs.size).toBeGreaterThanOrEqual(4);
+    let pairs = 0;
+    for (const group of groups.values()) {
+      const rt = group.filter((c) => modsOf(c.item[0]!).includes("RT")).length;
+      const lt = group.filter((c) => modsOf(c.item[0]!).includes("LT")).length;
+      pairs += rt * lt;
+    }
+    expect(pairs).toBe(4);
   });
 
-  test("Built-in positives: exactly 12 clean claims from the two audit providers (DATA.md:122, AUD-1)", () => {
-    expect(clean.filter((c) => AUDIT_NPIS.has(billingNpi(c)) || AUDIT_NPIS.has(renderingNpi(c))).length).toBe(12);
+  test("Built-in positives: exactly 12 clean claims from the two audit providers, 6 each, twins alike (DATA.md:122, §7.8)", () => {
+    const mine = clean.filter((c) => AUDIT.has(billingNpi(c)) || AUDIT.has(renderingNpi(c)));
+    expect(mine.length).toBe(12);
+    const signature = (c: Claim) =>
+      JSON.stringify([memberOf(c), c.item.map((i) => [i.servicedDate, procOf(i), i.quantity.value, cents(i), posOf(i)]), dxCodes(c)]);
+    const sigs: Record<string, string[]> = {};
+    for (const npi of AUDIT) {
+      const theirs = clean.filter((c) => billingNpi(c) === npi);
+      expect(theirs.length).toBe(6);
+      for (const c of theirs) {
+        expect(renderingNpi(c)).toBe(npi);
+        // §7.8: one column-two line billed without its column-one partner, so nothing is denied.
+        const codes = new Set(c.item.map(procOf));
+        const orphan = c.item.filter((i) => PTP.some((p) => p.column2 === procOf(i) && !codes.has(p.column1!)));
+        expect(orphan.length).toBe(1);
+      }
+      sigs[npi] = theirs.map(signature).sort();
+    }
+    // §7.8: XS on 6 of 6 for 1900000028, on 1 of 6 for 1900000036, on the column-two line.
+    const xs = (npi: string): number =>
+      clean.filter((c) => billingNpi(c) === npi && c.item.some((i) => isCol2(i) && modsOf(i).includes("XS"))).length;
+    expect(xs("1900000028")).toBe(6);
+    expect(xs("1900000036")).toBe(1);
+    // §7.8: the twelve are otherwise the same six claims twice.
+    expect(sigs["1900000028"]).toEqual(sigs["1900000036"]);
+    // §7.8: no other provider reaches either AUD-1 threshold (bypass-saturation: 5 or more claims, 80 percent or more;
+    // units-ceiling: 3 or more EDT-3 denials for one code).
+    for (const p of PROVIDERS.map((x) => x.npi!).filter((n) => !AUDIT.has(n))) {
+      const withCol2 = claims.filter((c) => billingNpi(c) === p && hasCol2(c));
+      const bypass = withCol2.filter((c) => c.item.some((i) => isCol2(i) && modsOf(i).some((m) => BYPASS.has(m))));
+      expect(bypass.length >= 5 && bypass.length / withCol2.length >= 0.8).toBe(false);
+      const edt3 = edge("EDT-3").filter((c) => billingNpi(c) === p);
+      const codes = new Set(edt3.flatMap((c) => c.item.map(procOf)));
+      for (const code of codes) expect(edt3.filter((c) => c.item.some((i) => procOf(i) === code)).length).toBeLessThan(3);
+    }
   });
 
   test("Built-in positives: exactly 3 clean claims received on the anniversary of the date of service (DATA.md:122, ADJ-1)", () => {
     expect(clean.filter((c) => c.created === addOneYear(claimDos(c))).length).toBe(3);
   });
 
-  test("Built-in positives: at least 6 lines with 3500 bps coinsurance on a half-cent amount (DATA.md:122, G-2)", () => {
-    // ASK: which amount (billed or allowed) and whether "at least" or "exactly" 6. Asserted as a lower bound.
-    expect(BENEFITS.some((b) => b.coinsurance_bps === "3500")).toBe(true);
-    const halfCent = clean.flatMap((c) => c.item).filter((i) => (cents(i) * 3500) % 10_000 === 5_000);
-    expect(halfCent.length).toBeGreaterThanOrEqual(6);
+  test("Built-in positives: exactly 6 one-line half-cent claims at 3500 bps, out of network, QF-STANDARD (DATA.md:122, G-2, §7.8)", () => {
+    expect(BENEFITS.some((b) => b.coinsurance_bps === "3500" && b.plan_id === "QF-STANDARD")).toBe(true);
+    // §7.8: in every claim, billing and rendering NPI are in the same network.
+    for (const c of clean) expect(networkOf(billingNpi(c))).toBe(networkOf(renderingNpi(c)));
+    const outOfNetwork = (c: Claim): boolean => networkOf(billingNpi(c)) === "out" && networkOf(renderingNpi(c)) === "out";
+    // §7.8: member on QF-STANDARD with deductible_met_cents at least 100000; allowed = min(billed, fee * units);
+    // (allowed * 3500) mod 10000 = 5000.
+    const halfCent = clean.filter((c) => {
+      if (c.item.length !== 1) return false;
+      const m = memberRow(c);
+      if (m.plan_id !== "QF-STANDARD" || Number(m.deductible_met_cents) < 100_000 || !outOfNetwork(c)) return false;
+      const allowed = allowedCents(c.item[0]!, claimDos(c));
+      return allowed !== undefined && (allowed * 3500) % 10_000 === 5_000;
+    });
+    expect(halfCent.length).toBe(6);
+    // §7.8: no other clean claim puts a QF-STANDARD member with an out-of-network provider.
+    const other = clean.filter(
+      (c) => memberRow(c).plan_id === "QF-STANDARD" && (networkOf(billingNpi(c)) === "out" || networkOf(renderingNpi(c)) === "out") && !halfCent.includes(c),
+    );
+    expect(other.length).toBe(0);
   });
 
   test("Built-in positives: clean lines at POS 10, 02 and 22 (DATA.md:122, ADJ-2)", () => {
@@ -331,6 +474,17 @@ describe("clean claims: the four rows of the table at DATA.md:117-122", () => {
       }),
     );
     expect(billedAfter).toBe(true);
+  });
+
+  test("Built-in positives: XU on ZZ150 with ZZ151 after 2025-10-01 is clean (new, DATA.md:122, §7.3)", () => {
+    const pair = PTP.find((p) => p.column1 === "ZZ150" && p.column2 === "ZZ151")!;
+    expect(pair.deletion_date).toBe("2025-10-01");
+    expect(
+      clean.some((c) => {
+        const codes = new Set(c.item.map(procOf));
+        return codes.has("ZZ150") && codes.has("ZZ151") && claimDos(c) > "2025-10-01" && c.item.some((i) => modsOf(i).includes("XU"));
+      }),
+    ).toBe(true);
   });
 
   test("Built-in positives: a legitimate bypass on an indicator-1 pair (DATA.md:122, EDT-2)", () => {
@@ -431,19 +585,38 @@ describe("edge cases: the thirteen rows of the table at DATA.md:126-140", () => 
     for (const c of rows) {
       const codes = new Set(c.item.map(procOf));
       for (const p of PTP) {
-        if (codes.has(p.column1!) && codes.has(p.column2!) && p.effective_date! <= claimDos(c)) {
-          if (p.deletion_date === "" || claimDos(c) <= p.deletion_date!) denied.add(`${p.column1}>${p.column2}`);
-        }
+        if (codes.has(p.column1!) && codes.has(p.column2!) && ptpActive(p, claimDos(c))) denied.add(`${p.column1}>${p.column2}`);
       }
     }
     expect(denied.size).toBe(3);
   });
 
-  test("EDT-2 (2): XS on an indicator-0 pair is denied (DATA.md:136)", () => {
-    // ASK (not asserted): the second row, XU on an indicator-9 pair after its deletion date, is a pass (DATA.md:136),
-    // so it is not a refusal and the count of 2 conflicts with "one row per refusal" (DATA.md:124) and ONTOLOGY EDT-2.
+  test("EDT-2 (2): XS on an indicator-0 pair, and XU on ZZ150 with ZZ151 on 2025-10-01, are both denied (DATA.md:136, §7.3)", () => {
+    // §7.3: EDT-2 count stays 2; every edge case is a refusal. XU on ZZ150/ZZ151 is the one day that pair is active;
+    // indicator 9 grants nothing (ONTOLOGY EDT-2).
     const rows = edge("EDT-2");
-    expect(rows.some((c) => c.item.some((i) => modsOf(i).includes("XS")) && PTP.some((p) => p.modifier_indicator === "0"))).toBe(true);
+    expect(rows.length).toBe(2);
+    const xs0 = rows.some(
+      (c) =>
+        PTP.some(
+          (p) =>
+            p.modifier_indicator === "0" &&
+            new Set(c.item.map(procOf)).has(p.column1!) &&
+            new Set(c.item.map(procOf)).has(p.column2!) &&
+            ptpActive(p, claimDos(c)) &&
+            c.item.some((i) => modsOf(i).includes("XS")),
+        ),
+    );
+    expect(xs0).toBe(true);
+    expect(
+      rows.some(
+        (c) =>
+          claimDos(c) === "2025-10-01" &&
+          new Set(c.item.map(procOf)).has("ZZ150") &&
+          new Set(c.item.map(procOf)).has("ZZ151") &&
+          c.item.some((i) => modsOf(i).includes("XU")),
+      ),
+    ).toBe(true);
   });
 
   test("EDT-3 (5): three ZZ310 claims over 6 units, ZZ900 at 1 unit, an indicator-1 line over its limit (DATA.md:137)", () => {
@@ -478,9 +651,8 @@ describe("edge cases: the thirteen rows of the table at DATA.md:126-140", () => 
   test("ADJ-4 (2): after the date of death, and after the coverage end (DATA.md:140)", () => {
     const rows = edge("ADJ-4");
     expect(rows.length).toBe(2);
-    const member = (c: Claim) => MEMBERS.find((m) => m.member_id === memberOf(c))!;
-    expect(rows.some((c) => member(c).date_of_death !== null && claimDos(c) > member(c).date_of_death!)).toBe(true);
-    expect(rows.some((c) => member(c).coverage_end !== null && claimDos(c) > member(c).coverage_end!)).toBe(true);
+    expect(rows.some((c) => memberRow(c).date_of_death !== null && claimDos(c) > memberRow(c).date_of_death!)).toBe(true);
+    expect(rows.some((c) => memberRow(c).coverage_end !== null && claimDos(c) > memberRow(c).coverage_end!)).toBe(true);
   });
 });
 
@@ -521,21 +693,22 @@ print(json.dumps({
     const raw = execFileSync("uv", ["run", "python", "-c", script, ACCEPTANCE, gen.out], {
       cwd: REPO,
       encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
     });
     const report = JSON.parse(raw) as { files: number; findings: string[]; npi: string[]; member: string[] };
-    expect(report.files).toBeGreaterThanOrEqual(3);
+    expect(report.files).toBe(3);
     expect(report.findings).toEqual([]);
     expect(report.npi).toContain("1900000028");
     expect(report.npi).toContain("1900000036");
     expect(report.member.length).toBeGreaterThan(0);
   });
 
-  test("every claim validates against the intake input shape", () => {
-    // ASK, not asserted: no intake-INPUT JSON Schema exists in contracts/. claim.schema.json is titled "intake output
-    // (CON-1, CON-3)" and requires claim_id and schema_version, which an input does not have. ARCHITECTURE.md:47-53
-    // describes the input as a FHIR subset with no schema file. Until the owner names the schema, this test cannot
-    // reach a validation step; it fails here on purpose.
-    const namedSchema: string | null = null;
-    expect(namedSchema).toBe("contracts/<intake-input>.schema.json (ASK: owner to name it)");
+  test("every claim validates against the intake input shape (contracts/claim-input.schema.json, DATA.md §7.1)", () => {
+    const schema = join(CONTRACTS, "claim-input.schema.json");
+    expect(existsSync(schema)).toBe(true);
+    expect(gen.code).toBe(0);
+    const report = schemaReport(schema, join(gen.out, "claims.jsonl"));
+    expect(report.lines).toBe(236);
+    expect(report.bad).toEqual([]);
   });
 });

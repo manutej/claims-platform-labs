@@ -19,12 +19,22 @@ URLS = {
     "icd10cm-fy2027": CMS + "2027-code-descriptions-tabular-order.zip",
     "hcpcs-2027-jan": CMS + "january-2027-alpha-numeric-hcpcs-file.zip",
 }
+# DATA.md §7.4 (new sources, added by the 1.2b cell). The two non-ICD sources are keyed by URL: §7 names only the
+# April source. The code-editor zip is 654,925 bytes (§7.4); the place-of-service page's size is not ruled.
+APRIL_URL = CMS + "april-1-2026-code-descriptions-tabular-order.zip"
+CODE_EDITOR_URL = CMS + "definition-medicare-code-edits-v43-1.zip"
+POS_URL = "https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets"
+NEW_URLS = {"icd10cm-2026-april": APRIL_URL, "mce-v43-1": CODE_EDITOR_URL, "pos-code-sets": POS_URL}
+ALL_URLS = {**URLS, **NEW_URLS}
 OUTPUTS = [
     "icd10cm/fy2026.tsv",
     "icd10cm/fy2027.tsv",
     "icd10cm/fy2026-to-fy2027.tsv",
     "hcpcs/hcpcs2027-jan.tsv",
 ]
+# DATA.md §2.3 outputs, pinned by the same fetcher (§7.4). The rebuild test below still checks OUTPUTS only.
+NEW_OUTPUTS = ["icd10cm/releases.json", "mce/age_edits.tsv", "pos/pos.tsv"]
+OUTPUTS_ALL = OUTPUTS + NEW_OUTPUTS
 # Exact text from the captured pages (research/claims-domain-2026-12/sources, spans S63, S43, S64, S19, S20, S80).
 QUOTES = [
     "Copyright protection under this title is not available for any work of the United States Government",
@@ -42,18 +52,30 @@ def sha(path: Path) -> str:
 
 def test_sources_json_records_url_date_and_sha256() -> None:
     doc = json.loads((DATA / "SOURCES.json").read_text(encoding="utf-8"))
+    by_url = {s["url"]: s for s in doc["sources"]}
+    # DATA.md §7.4: the sources are the three original URLs and the three new ones, and nothing else.
+    assert set(by_url) == set(ALL_URLS.values())
     by_name = {s["name"]: s for s in doc["sources"]}
-    assert set(by_name) == set(URLS)
     for name, url in URLS.items():
         s = by_name[name]
         assert s["url"] == url
         assert len(s["sha256"]) == 64 and set(s["sha256"]) <= set("0123456789abcdef")
         assert s["retrieved"] == "2026-12-09" and s["bytes"] > 1_000_000
+    # DATA.md §7.4: the April zip is pinned under its own name, and is over 1,000,000 bytes (it is 2,242,530).
+    april = by_url[APRIL_URL]
+    assert april["name"] == "icd10cm-2026-april"
+    assert april["bytes"] == 2_242_530 and april["retrieved"] == "2026-12-09"
+    # DATA.md §7.4: the code-editor zip is 654,925 bytes, so the over-1,000,000 rule does not apply to it.
+    code_editor = by_url[CODE_EDITOR_URL]
+    assert code_editor["bytes"] == 654_925 and len(code_editor["sha256"]) == 64
+    pos = by_url[POS_URL]
+    assert pos["bytes"] > 0 and len(pos["sha256"]) == 64 and pos["retrieved"] == "2026-12-09"
 
 
 def test_output_checksums_match_sources_json() -> None:
     doc = json.loads((DATA / "SOURCES.json").read_text(encoding="utf-8"))
-    assert set(doc["outputs"]) == set(OUTPUTS)
+    # DATA.md §7.4: the outputs are the four built fetcher files and the three §2.3 files, and nothing else.
+    assert set(doc["outputs"]) == set(OUTPUTS_ALL)
     for rel, meta in doc["outputs"].items():
         assert sha(DATA / rel) == meta["sha256"], rel
         assert (DATA / rel).stat().st_size == meta["bytes"], rel

@@ -75,3 +75,53 @@ generator exists, so the green cell must treat them as unverified until then.
    before the boundary. Asserted on the two named examples only.
 10. **Small conventions, not spec readings.** `age_edits.tsv` code column has no dot (as the ICD tables); "under 0.2 MB"
     read as 200,000 bytes.
+
+## Round 2: DATA.md §7 rulings applied
+
+Revision: `12cfeac` (DATA.md §7 at `5ec1969`). Uncommitted. Each changed assertion cites its §7 entry in a comment.
+Rulings applied: 7.1 (intake shape now validated against `contracts/claim-input.schema.json`), 7.2 (labels, appeals,
+three-file directory, canonical form), 7.3 (EDT-2 with XU on ZZ150/ZZ151; XU clean positive), 7.4 (April pin, digest
+test, maintainer-only zip test skipped without the cache; provenance source and output sets extended), 7.5 (shape proxy
+only, unchanged), 7.6 (exact counts: 25 and 30 HCPCS/ZZ, 55 codes, 110/90 split, 40 to 60 diagnoses, age lists 42/125/2,543/856
+total 3,566, POS 52 rows with 59 and 98 absent), 7.7 (per-unit inclusive band; J0696 and G0438/G0439 pairings), 7.8
+(RT/LT exactly 4 across claims; audit providers 6 each with twin and threshold checks; half-cent exactly 6 with network
+and deductible rules; QF-STANDARD deductible exactly 2), 7.9 (M722 and M7221 at least 3 each), 7.10 (3-file size).
+
+### Counts
+
+| Command | Collected | Passed | Failed | Skipped |
+|---|---:|---:|---:|---:|
+| `uv run pytest tests/data/test_invariants_2_3.py -q` | 8 | 0 | 8 | 0 |
+| `uv run pytest tests/data/test_provenance.py -q` | 7 | 5 | 2 | 0 |
+| `MYPYPATH=data/fetch uv run mypy --strict tests/data/test_invariants_2_3.py` | clean | | | |
+| `bun test tools/gen-plan.test.ts` | 14 | 13 | 1 | 0 |
+| `bun test tools/gen-fixtures.test.ts` | 38 | 0 | 38 | 0 |
+
+The skip in `test_april_2026_billable_set_equals_october_2025` is reached only after its pin assertions pass. It is
+red now, so no skip is counted. In a clean clone the reason is "no download cache; run `python data/fetch/fetch_cms.py fetch`
+to enable this check".
+
+### Failure lines (new and changed assertions)
+
+- `test_invariants_2_3.py::test_april_2026_billable_set_equals_october_2025` (§7.4(b)): `DATA.md:84: the April 2026 check file is not pinned in data/SOURCES.json`
+- `test_invariants_2_3.py::test_april_2026_recorded_billable_digest_equals_october_2025` (new, §7.4(a)): same line.
+- `test_invariants_2_3.py::test_age_edits_has_the_four_lists_with_the_named_codes` (§7.6): `DATA.md:85: data/mce/age_edits.tsv does not exist yet`
+- `test_invariants_2_3.py::test_pos_table_lists_the_required_place_of_service_codes` (§7.6): `DATA.md:86: data/pos/pos.tsv does not exist yet`
+- `test_invariants_2_3.py::test_new_files_add_under_point_two_megabytes` (§7.10): `DATA.md:88: icd10cm/releases.json does not exist yet`
+- `test_invariants_2_3.py::test_releases_json_lists_the_two_releases_in_order` and `test_a_third_release_row_needs_only_data`: `DATA.md:83: data/icd10cm/releases.json does not exist yet`
+- `test_invariants_2_3.py::test_every_age_edit_code_exists_in_fy2026_or_fy2027`: `DATA.md:85: data/mce/age_edits.tsv does not exist yet`
+- `test_provenance.py::test_sources_json_records_url_date_and_sha256` (§7.4): `assert {…pcs-file.zip} == {…code-sets}`: the April, code-editor and POS sources are not pinned. This test was green in round 1.
+- `test_provenance.py::test_output_checksums_match_sources_json` (§7.4): `assert {…fy2027.tsv} == {…its.tsv, …}`: the three §2.3 outputs are not pinned. This test was green in round 1.
+- `gen-plan.test.ts`: `exactly 2 QF-STANDARD members have met the 100000 out-of-network deductible (new)`: `expected 2, received 0`.
+- `gen-fixtures.test.ts`: all 38 tests stop in the `beforeEach` exit-code guard, `expected 0, received 1`, as in round 1. The new tests are `output directory holds exactly the three files`, `clean claims split 110 and 90`, `every line of a claim has one date of service`, `40 to 60 distinct diagnosis codes`, and `XU on ZZ150 with ZZ151 after 2025-10-01 is clean`. The round-2 row assertions behind the guard are still unverified until the generator exists.
+
+Every red above is an `AssertionError` or a bun `expect` failure. None is a KeyError, TypeError, import or collection error.
+
+### Points §7 does not settle (asserted as written, flagged for the owner)
+
+1. Deductible witness count: §3 line 106 says "at least 2" QF-STANDARD members at 100000. §7.8 says "2 such members", and the round-2 instruction says exactly 2. Asserted as exactly 2 in `tools/gen-plan.test.ts`.
+2. Code-editor and place-of-service sources are keyed by URL. §7 names only the April source. The POS page's size is not ruled, so only `bytes > 0` is asserted.
+3. `test_licenses_md_quotes_the_captured_pages_verbatim` still checks only the original three URLs. The new sources are not yet in `data/LICENSES.md`; that is the §6 item 5 work.
+4. §7.8 says no other provider reaches either AUD-1 threshold. The units-ceiling part is checked as fewer than 3 EDT-3 labelled claims per code per non-audit provider. The EDT-3 row (three ZZ310 claims from one provider) may conflict with this if those three share a provider outside the audit pair. The test will show it when the fixtures exist.
+5. Bypass-saturation is checked on every claim billed by each non-audit provider, including edge claims.
+6. `test_provenance.py` is now red for the new sources and outputs, as §7.4 intends. It turns green when 1.2b outputs exist and are pinned. The rebuild test still uses the four built outputs, because the three §2.3 files are not fetcher output in the build.
