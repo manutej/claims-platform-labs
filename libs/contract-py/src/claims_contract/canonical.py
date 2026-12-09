@@ -1,23 +1,18 @@
-"""Canonical JSON writer and code normaliser (G-5, CON-1, CON-2). The Java twin is CanonicalJson.java."""
+# Canonical JSON writer and code normaliser (G-5, CON-1, CON-2). The Java twin is CanonicalJson.java.
 
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from pydantic import BaseModel
 
-from claims_contract import models
+from claims_contract import models, side_models
 
+_KEBAB = re.compile(r"(?<!^)(?=[A-Z])")  # AppealDecision -> appeal-decision, the schema file name
 MODELS: dict[str, type[BaseModel]] = {
-    "claim": models.Claim,
-    "coded-claim": models.CodedClaim,
-    "edited-claim": models.EditedClaim,
-    "adjudicated-claim": models.AdjudicatedClaim,
-    "audited-claim": models.AuditedClaim,
-    "reject": models.Reject,
-    "appeal": models.Appeal,
-    "appeal-decision": models.AppealDecision,
+    _KEBAB.sub("-", m.__name__).lower(): m for m in (*models.SCHEMAS, *side_models.SCHEMAS)
 }
 
 
