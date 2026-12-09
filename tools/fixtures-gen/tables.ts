@@ -17,6 +17,7 @@ export interface Tables {
   fees: Fee[]; ptp: Ptp[]; limits: Map<string, { limit: number; ind: string }>; posClass: Map<string, string>;
   members: Member[]; providers: Provider[]; bypass: Set<string>; col2: Set<string>;
   billable: [Set<string>, Set<string>]; ageEdits: Map<string, string>; feeCodes: string[]; scenarios: ScenarioRow[];
+  deductibles: Map<string, number>; // benefits.csv: "plan|network" to deductible_cents
 }
 
 const lines = (path: string): string[] => readFileSync(path, "utf8").split("\n").filter((l) => l !== "" && !l.startsWith("#"));
@@ -54,6 +55,7 @@ export function loadTables(root: string): Tables {
     billable: [billableSet(root, "fy2026.tsv"), billableSet(root, "fy2027.tsv")],
     ageEdits: new Map(ageRows.map((r) => [r[1]!, r[0]!])),
     feeCodes: [...new Set(fees.map((f) => f.code))],
+    deductibles: new Map(csv(root, "benefits.csv").map((r) => [`${r.plan_id}|${r.network}`, Number(r.deductible_cents)])),
     scenarios: csv(root, "scenarios.csv").map((r) => ({
       id: r.scenario_id!, code: r.procedure_code!, dx: r.dx_codes!.split("|"), min: Number(r.min_age), max: Number(r.max_age),
       sex: r.sex as ScenarioRow["sex"], pos: r.pos_codes!.split("|"),
@@ -79,3 +81,9 @@ export const networkOf = (t: Tables, npi: string): string | undefined => t.provi
 // True when adding code to a claim that already has `have` would put both codes of one PTP pair on it.
 export const pairsWith = (t: Tables, code: string, have: readonly string[]): boolean =>
   t.ptp.some((p) => (p.c1 === code && have.includes(p.c2)) || (p.c2 === code && have.includes(p.c1)));
+
+// W3-F-1: a member has met the deductible when nothing is left on any row the member's claims can use. QF-STANDARD members
+// stay in network (DATA.md 7.8), so only the in-network row counts for them; QF-PLUS members may go out, so both rows count.
+// A member who has not is held back for the few claims built for them (deductibleClaims), and has one or two claims in all.
+export const settled = (t: Tables, m: Member): boolean =>
+  m.met >= (t.deductibles.get(`${m.plan}|in`) ?? 0) && (m.plan === "QF-STANDARD" || m.met >= (t.deductibles.get(`${m.plan}|out`) ?? 0));

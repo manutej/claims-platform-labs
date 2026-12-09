@@ -656,6 +656,56 @@ describe("edge cases: the thirteen rows of the table at DATA.md:126-140", () => 
   });
 });
 
+// ---------- the deductible (data review W3-F-1, ADJ-3) ----------
+
+// ADJ-3 starts every claim from `deductible_cents - deductible_met_cents` and never carries what a claim used to the next
+// one (R-22). So a member whose claims each take the deductible again pays it several times over. This replays the rule
+// over the claims that can reach a payable line (clean claims and the three EDT edge cases; a claim refused at intake,
+// coding or by ADJ-1, ADJ-2 or ADJ-4 has no payable line) and adds up what each member would pay as deductible.
+interface DeductibleRow { member: string; taken: number; left: number; claims: number }
+
+function deductibleRows(): DeductibleRow[] {
+  const rows = new Map<string, DeductibleRow>();
+  for (const c of claims) {
+    const label = labels.get(c.id)!;
+    if (label !== "clean" && !label.startsWith("EDT-")) continue;
+    const m = memberRow(c);
+    const benefit = BENEFITS.find((b) => b.plan_id === m.plan_id && b.network === (networkOf(renderingNpi(c)) ?? "out"))!;
+    const remaining = Math.max(0, Number(benefit.deductible_cents) - Number(m.deductible_met_cents));
+    const allowed = c.item.reduce((sum, i) => sum + (allowedCents(i, claimDos(c)) ?? 0), 0);
+    const row = rows.get(memberOf(c)) ?? { member: memberOf(c), taken: 0, left: Infinity, claims: 0 };
+    row.taken += Math.min(remaining, allowed);
+    row.left = Math.min(row.left, remaining); // a member who uses two networks is held to the smaller amount left
+    row.claims += 1;
+    rows.set(memberOf(c), row);
+  }
+  return [...rows.values()];
+}
+
+describe("the deductible is paid once (data review W3-F-1, ADJ-3, R-22)", () => {
+  test("no member's summed MEMB-201 over the batch exceeds the deductible they have left", () => {
+    const over = deductibleRows().filter((r) => r.taken > r.left);
+    expect(over.map((r) => `${r.member}: ${r.claims} claims take ${r.taken} of ${r.left} left`)).toEqual([]);
+  });
+
+  test("most members start with the deductible met; the few who do not have one or two claims (W3-F-1)", () => {
+    const unmet = MEMBERS.filter((m) => {
+      const need = BENEFITS.filter((b) => b.plan_id === m.plan_id && (m.plan_id === "QF-PLUS" || b.network === "in"));
+      return need.some((b) => Number(m.deductible_met_cents) < Number(b.deductible_cents));
+    });
+    expect(unmet.length).toBeGreaterThanOrEqual(3);
+    expect(unmet.length).toBeLessThanOrEqual(4);
+    for (const m of unmet) {
+      const mine = claims.filter((c) => memberOf(c) === m.member_id);
+      expect(mine.length).toBeGreaterThanOrEqual(1);
+      expect(mine.length).toBeLessThanOrEqual(2);
+    }
+    // The deductible still shows somewhere: at least one claim of an unmet member allows more than the deductible left.
+    const rows = deductibleRows().filter((r) => unmet.some((m) => m.member_id === r.member));
+    expect(rows.some((r) => r.taken > 0)).toBe(true);
+  });
+});
+
 // ---------- determinism, G-3, and the intake shape ----------
 
 describe("determinism and identifiers", () => {
