@@ -1,6 +1,6 @@
 # Claims platform: the laws, as an ontology
 
-Status: design spec, 2026-12-09. Nothing here is built yet. Every example value below was either measured on
+Status: design spec, 2026-12-09, amended the same day by `WAVE2-RULINGS.md` (rulings R-1 to R-42; law IDs unchanged). Nothing here is built yet. Every example value below was either measured on
 2026-12-09 from the CMS files named in `DATA.md` or is fictional by construction; nothing is taken from the seed repo.
 
 Read this as a tree of depth 3, never as a flat list:
@@ -46,6 +46,8 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ### G-1 The date of service governs every table lookup
 - **Law**: every reference lookup (diagnosis code set, edit pairs, unit limits, fee schedule, member coverage) is keyed
   by the line's date of service (DOS). No decision reads the system clock. The same input gives the same output on any day.
+  One stated exception: AUD-1's "column-two code" is membership in a column of `ptp_pairs.csv`, whatever the pair's dates,
+  because that rule profiles billing and decides no payment.
 - **Why**: CMS scopes each release to encounter dates, "for patient encounters occurring from October 1, 2026" [S15, S16];
   FY2027 "replaces" the earlier release [S64]; edit files change quarterly [S30, S34].
 - **Yes**: `M722` on DOS 2026-09-30 is judged against FY2026 whether the run happens in 2026 or 2031.
@@ -91,7 +93,8 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ### G-5 A stage is a pure, repeatable function
 - **Law**: stage output depends only on the input record and the reference tables. Output order equals input order. JSON
   is written canonically (UTF-8, keys sorted, no insignificant spaces, one record per line). Running a stage on the
-  same input twice gives identical bytes.
+  same input twice gives identical bytes. "Input record" is one claim for coding, edits and adjudication, which never look
+  at another claim. Intake (INT-2) and audit (AUD-1) read the whole input file of one run; they are pure functions of that file.
 - **Why**: CMS withdraws edits and reprocesses the affected claims [S40]; reprocessing is only safe when it is repeatable.
 - **Yes**: `./lab run pipeline` twice gives the same SHA-256 for every output file.
 - **No**: a stage that iterates a hash set and so emits findings in a different order on the second run.
@@ -101,6 +104,9 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ### G-6 Every refusal names its law, and nothing is dropped
 - **Law**: each rejected claim, denied line and audit finding carries the ID of the law that caused it and one reason
   code from `data/plan/reason_codes.csv`. For every stage, records in = records out + records in `rejects.jsonl`.
+  A refused claim is written only to the rejects file, never to the stage's output. The `law` on the record is the
+  authority; the table's `law` column names the law that owns each code's wording (COD-2 refusals share `CODE-010`
+  with COD-3). No adjustment with amount 0 is written.
 - **Why**: OIG traces overpayments to edits that were missing or "not working properly" without anyone noticing [S71, S73];
   a decision nobody can trace cannot be reviewed or appealed.
 - **Yes**: 236 claims in; 227 out of intake plus 9 rejects, each reject with `law` and `reason`.
@@ -150,17 +156,19 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ### INT-1 A provider identifier must pass its check digit
 - **Law**: an NPI is ten digits, starts with 1 or 2, and its tenth digit equals the Luhn check digit computed over the
   first nine with the profile constant added. The production profile uses 24. The shipped `fictional` profile uses 27,
-  which makes every identifier valid in the lab invalid in the real world (proof in `DATA.md` §5).
+  which makes every identifier valid in the lab invalid in the real world (proof in `DATA.md` §5). Both the billing
+  and the rendering NPI of a claim are checked.
 - **Why**: NPI format and check digit [S57, S58, S59, S60].
 - **Yes**: profile `fictional`: `1900000010` accepted. Profile `production` (unit test only): `1234567893` accepted [S61].
-- **No**: profile `fictional`: `1900000013` rejected with `INT-1` (wrong check digit); `3900000016` rejected (leading 3, check digit otherwise right); `190000001` rejected (nine digits).
+- **No**: profile `fictional`: `1900000020` rejected with `INT-1` (wrong check digit: the fictional digit for that stem is 8 and the real one is 1, so the value fails both checks); `3900000016` rejected (leading 3, check digit otherwise right); `190000001` rejected (nine digits).
 - **Test**: `py: acceptance/test_intake.py::test_int1_check_digit_is_enforced`.
 - **Owner**: Python, intake.
 
 ### INT-2 A duplicate is the same service, not merely the same code on the same day
 - **Law**: the duplicate key of a line is (member ID, rendering NPI, DOS, procedure code, sorted modifiers, units,
   billed cents). A claim is rejected as a duplicate only when every one of its lines matches the key of a line
-  already accepted in the batch.
+  already accepted in the batch. The batch is the input of one run; the first claim in input order is the one kept.
+  The billing NPI is not in the key.
 - **Why**: OIG found duplicate professional claims paid because "CMS did not have claim system edits to prevent and detect"
   them [S72, S73]; the opposite failure rejects a legitimate second side.
 - **Yes**: `ZZ120` with modifier `RT` and `ZZ120` with `LT`, same member and day: both accepted.
@@ -171,7 +179,9 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ### INT-3 Amounts and procedure codes are checked against tables, not shapes
 - **Law**: a billed amount arrives as decimal text with at most two decimals and is converted to cents exactly; a
   procedure code is accepted only if it is in `data/hcpcs/hcpcs2027-jan.tsv` or `procedures_fictional.csv` and active on
-  the DOS (on or after `added`, and not after `terminated`).
+  the DOS (on or after `added`, and not after `terminated`; both ends inclusive, an empty `terminated` never ends).
+  In `procedures_fictional.csv` those two columns are named `effective_date` and `termination_date`. The HCPCS
+  table's own `effective` column is the date of the row's last change and is not read.
 - **Why**: Level II codes are a letter plus four digits, but shape alone does not make a code real or active [S41, S42];
   JSON numbers parsed as floats corrupt cents (G-2).
 - **Yes**: `"185.00"` becomes 18500; `G0008` accepted.
@@ -183,6 +193,9 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ---
 
 ## COD. Coding (Python)
+
+Order: a claim's date of service for coding is its earliest line DOS. Checks run in law order (COD-2 and COD-3 over the
+diagnoses by `seq`, then COD-4, then COD-5 by `seq`); the first refusal rejects the claim with that one law.
 
 ### COD-1 Canonicalise a code without losing a character
 - **Law**: `normalize(raw)` trims, upper-cases and removes one dot. It removes nothing else and never shortens. The
@@ -196,7 +209,9 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 
 ### COD-2 Only billable codes are valid
 - **Law**: a diagnosis code is valid only if the release table has it with `billable` = 1 (the order file's flag). A
-  header (flag 0) is rejected even when it is in the table.
+  header (flag 0) is rejected even when it is in the table. Refusal ID: a code that is not billable in the release in
+  force on the DOS is refused with `COD-2` when it is billable in no release listed in `releases.json`, and with `COD-3`
+  when it is billable in another one (the code is real; the date is wrong). Both use reason `CODE-010`.
 - **Why**: flag 0 is "not valid for HIPAA-covered transactions" [S19, S20]; "only codes are permissible, not categories or
   subcategories" [S5]; a code not on the list "is assumed to be invalid" [S25].
 - **Yes**: `S72001A` (flag 1, both years), `E1165`.
@@ -207,12 +222,15 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ### COD-3 Validity is a function of (code, date of service)
 - **Law**: the release is chosen by `registry.release_for(dos)`, where a release is in force from its effective date
   until the next release's. Releases are rows in `releases.json`, not code. Every cache is keyed by (code, release ID).
-  The result is the same whatever order claims arrive in.
+  The result is the same whatever order claims arrive in. A DOS before the first release's effective date has no
+  release: `release_for` returns `None` and the code is refused with `COD-3`.
 - **Why**: [S15, S16, S64]; measured FY2026 to FY2027 difference: 190 billable codes added, 30 removed.
 - **Yes**: `M722` on 2026-09-30 valid (FY2026, flag 1). `M7221` on 2026-10-01 valid (FY2027).
-- **No**: `M722` on 2026-10-01 rejected (FY2027 makes it a header). `M7221` on 2026-09-30 rejected (not yet in the set).
-- **Test**: `py: acceptance/test_coding.py::test_cod3_validity_follows_date_of_service`;
-  `py: acceptance/test_coding.py::test_cod3_result_is_independent_of_claim_order`.
+- **No**: `M722` on 2026-10-01 rejected with `COD-3` (FY2027 makes it a header; it is billable in FY2026). `M7221` on
+  2026-09-30 rejected with `COD-3` (not yet in the set; billable in FY2027). `S72001` on either date is `COD-2`: billable in neither.
+- **Test**: `py: acceptance/test_coding.py::test_cod3_single_release_form` (one release table at a time; build step 2.3);
+  `py: acceptance/test_coding.py::test_cod3_validity_follows_date_of_service`;
+  `py: acceptance/test_coding.py::test_cod3_result_is_independent_of_claim_order` (both need the registry; step 2.4).
 - **Owner**: Python, coding.
 
 ### COD-4 Sequence and uniqueness
@@ -240,10 +258,15 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 
 ## EDT. Edits (Java). All pairs and limits are fictional tables shaped like the CMS files.
 
+Scope and order: every edit looks at the lines of one claim and nothing else (G-5); "same member, same DOS" means lines
+of that claim with the same DOS. A line gets one result. EDT-1 and EDT-2 are judged before EDT-3; unit sums count every
+line, denied or not.
+
 ### EDT-1 In an active pair, column two is denied and column one is paid
 - **Law**: when both codes of a pair are billed for the same member on the same DOS, and
   `effective_date <= DOS` and (`deletion_date` is empty or `DOS <= deletion_date`), the column-two line is denied and the
-  column-one line passes.
+  column-one line passes. The column-one line counts as billed even when another edit denies it. The denial is labelled
+  `EDT-1` with reason `PLAN-110` when neither line of the pair carries a bypass modifier (EDT-2 labels the other case).
 - **Why**: "the Column One code is eligible for payment" [S29]; the file layout carries effective and deletion dates
   (`FINDINGS.md` §1 cites [S38] for the column list; that span quotes only the file's copyright line, so the columns rest
   on the researchers' reading of the file head and are re-read by the data cell before the table is built).
@@ -253,12 +276,16 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 - **Owner**: Java, edits.
 
 ### EDT-2 A modifier bypasses a pair only when the pair allows it
-- **Law**: a denial under EDT-1 is lifted only if the pair's modifier indicator is 1 and either line carries a modifier
-  from `bypass_modifiers.csv` (`XE`, `XP`, `XS`, `XU`). Indicator 0 is never bypassed. Indicator 9 grants nothing.
+- **Law**: a column-two denial is lifted only if the pair's modifier indicator is 1 and either line of the pair carries
+  a modifier from `bypass_modifiers.csv` (`XE`, `XP`, `XS`, `XU`). Indicator 0 is never bypassed. Indicator 9 grants
+  nothing. When either line carries a bypass modifier and the denial stands, it is labelled `EDT-2` with reason
+  `PLAN-111`; with no bypass modifier on either line it is `EDT-1` with `PLAN-110`. A modifier outside the list (`RT`)
+  is not a bypass modifier.
 - **Why**: indicator values 0, 1, 9 are defined in the file header (`FINDINGS.md` §1, same caveat as EDT-1); OIG: 40 percent of pairs billed with the bypass
   modifier "did not meet program requirements" [S68]; since July 2019 the modifier may sit on either code [S70].
 - **Yes**: pair (`ZZ140`, `ZZ141`, indicator 1), `ZZ141` billed with `XS`: both lines pass.
-- **No**: pair (`ZZ120`, `ZZ121`, indicator 0), `ZZ121` billed with `XS`: still denied with `EDT-2`.
+- **No**: pair (`ZZ120`, `ZZ121`, indicator 0), `ZZ121` billed with `XS`: still denied with `EDT-2`, `PLAN-111`. Pair
+  (`ZZ150`, `ZZ151`, indicator 9) on 2025-10-01, `ZZ151` billed with `XU`: denied with `EDT-2`.
 - **Test**: `java: Edt2ModifierTest.bypassRequiresIndicatorOne`.
 - **Owner**: Java, edits.
 
@@ -277,6 +304,11 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 
 ## ADJ. Adjudication (Java)
 
+Order within a line: a line that edits denied stays denied (S-3). Otherwise ADJ-1, ADJ-2 and ADJ-4 are checked in that
+order and the first refusal denies the line. A denied line has `allowed_cents` 0, `paid_cents` 0, a `denial` with the law
+and reason, and exactly one `PLAN` adjustment equal to `billed_cents` with the same law and reason. ADJ-3 applies only to
+a line that is still payable. Adjudication looks at one claim at a time (G-5).
+
 ### ADJ-1 Timely filing is one calendar year, inclusive
 - **Law**: a line is timely when `received_date <= DOS plus one calendar year` (29 February plus one year is 28 February).
   A late line is denied with reason `PLAN-129`.
@@ -290,6 +322,9 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ### ADJ-2 The price comes from an explicit place-of-service table
 - **Law**: `allowed_cents = min(billed_cents, fee(code, rate_class, DOS) * units)`, where `rate_class` is read from
   `pos_rate_class.csv`. A place of service missing from that table denies the line; there is no default class.
+  The fee is the `fee_schedule.csv` row for the code and rate class with the latest `effective_date` on or before the
+  DOS; no such row denies the line the same way (`PLAN-130`). When `billed_cents` is above the allowed amount, the
+  difference is a `PLAN` adjustment with reason `PLAN-145` and law `ADJ-2`.
 - **Why**: place-of-service codes are two-digit setting codes maintained by CMS [S45, S46]; an `else` branch silently
   prices every new setting at one class (author-derived bug class).
 - **Yes**: `ZZ120`, POS `11`: non-facility fee 18500. POS `22`: facility fee 11200.
@@ -299,22 +334,31 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 
 ### ADJ-3 Member share comes only from member-group adjustments
 - **Law**: for a payable line, in order: deductible remaining is taken from the allowed amount, then coinsurance
-  `Money.pct(rest, coinsurance_bps)`; the plan pays what is left. `billed - allowed` is a `PLAN` group adjustment.
-  Member responsibility is the sum of `MEMB` group adjustments and nothing else.
+  `Money.pct(rest, coinsurance_bps)`; the plan pays what is left. `billed - allowed` is a `PLAN` group adjustment
+  (written under ADJ-2). Member responsibility is the sum of `MEMB` group adjustments and nothing else.
+  The benefit row is (`plan_id` of the member, network of the claim's rendering NPI in `providers.jsonl`; an NPI with no
+  row is `out`). Deductible remaining starts at `max(0, deductible_cents - deductible_met_cents)`: the member has one
+  met amount, compared with the deductible of whichever row applies. It is used up line by line within the claim, in
+  line order, and never carries from one claim to another (plan rule; `members.jsonl` is read-only). The deductible
+  taken is `MEMB-201`, the coinsurance `MEMB-202`, both with law `ADJ-3`.
 - **Why**: a contractual write-off shown as a member balance bills people for money they do not owe (author-derived
   bug class; reason-code shape after the public CARC list, which we do not ship [S47, S84]).
-- **Yes**: billed 20000, allowed 18500, deductible met, 2000 bps: `PLAN-145` 1500, `MEMB-202` 3700, paid 14800.
+- **Yes**: billed 20000, allowed 18500, deductible met, 2000 bps: `PLAN-145` 1500 (law `ADJ-2`), `MEMB-202` 3700
+  (law `ADJ-3`), paid 14800. Billed 18500, allowed 18500: no `PLAN-145` entry at all.
 - **No**: member responsibility reported as `billed - paid` = 5200.
 - **Test**: `java: Adj3BenefitsTest.memberShareIsMembGroupOnly`.
 - **Owner**: Java, adjudication.
 
 ### ADJ-4 Coverage is decided on the date of service
 - **Law**: a line is payable only if `coverage_start <= DOS <= coverage_end` and (`date_of_death` is empty or
-  `DOS <= date_of_death`), read from `members.jsonl`. Otherwise it is denied with `PLAN-131`.
+  `DOS <= date_of_death`), read from `members.jsonl`. Otherwise it is denied with `PLAN-131`. An empty `coverage_end`
+  never ends. A member with no row is not covered.
 - **Why**: OIG: $23 million paid in 2011 after beneficiaries' deaths, 11 percent from "missing or incorrect dates of
   death" [S75, S76].
-- **Yes**: member `ZZM000000042`, coverage 2025-01-01 to 2026-12-31, DOS 2026-12-31: payable.
-- **No**: member `ZZM000000077`, date of death 2026-03-14, DOS 2026-03-20: denied with `ADJ-4`.
+- **Yes**: member `ZZM000000016`, coverage 2025-01-01 to 2026-05-31, DOS 2026-05-31: payable. Member `ZZM000000013`,
+  date of death 2026-03-15, DOS 2026-03-15: payable.
+- **No**: member `ZZM000000013`, date of death 2026-03-15, DOS 2026-03-16: denied with `ADJ-4`. Member `ZZM000000016`,
+  DOS 2026-06-01: denied with `ADJ-4`.
 - **Test**: `java: Adj4EligibilityTest.coverageAndDeathAreJudgedOnDateOfService`.
 - **Owner**: Java, adjudication.
 
@@ -323,20 +367,29 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ## AUD. Audit (Python)
 
 ### AUD-1 A flag is computed from contract fields, and its clean twin stays clean
-- **Law**: each audit rule reads only fields defined in the contract. Every seeded pattern in the fixtures has a twin
-  provider whose claims differ only in the field the rule reads; the rule fires on the seeded one and not on the twin. The two shipped rules
-  are `bypass-saturation` (a provider whose column-two lines carry a bypass modifier on at least 5 claims and at least
-  80 percent of the time) and `units-ceiling` (a provider with 3 or more EDT-3 denials for one code).
+- **Law**: each audit rule reads only contract fields of the adjudicated records, plus two plan tables,
+  `ptp_pairs.csv` and `bypass_modifiers.csv`. Every rule has a twin: a provider whose claims differ only in the field the
+  rule reads; the rule fires on the seeded one and not on the twin. The provider is the claim's `rendering_npi`.
+  The two shipped rules:
+  - `bypass-saturation` (law `EDT-2`). A column-two line is a line whose procedure is in the `column2` column of
+    `ptp_pairs.csv`, whatever the pair's dates and whether or not its partner was billed. For one provider, N is the
+    number of claims with a column-two line and B the number of those where a column-two line carries a bypass
+    modifier. The rule fires when `B >= 5` and `100 * B >= 80 * N`. Evidence: the B claims.
+  - `units-ceiling` (law `EDT-3`). Fires for a provider and a procedure code when 3 or more claims each have a line of
+    that code denied under `EDT-3`. Evidence: those claims. Three denied lines on one claim count once.
 - **Why**: OIG's modifier findings [S68, S69]; a rule that reads a label field measures the label, not the behaviour
   (seed audit §2 found exactly that).
 - **Yes**: provider `1900000028` (6 of 6 column-two lines with `XS`): flagged.
-- **No**: twin provider `1900000036` (same claims, 1 of 6 with `XS`): not flagged; and no rule may read `data/fixtures/labels.jsonl`.
+- **No**: twin provider `1900000036` (same claims, 1 of 6 with `XS`): not flagged; a provider with 4 of 4 is not flagged
+  (under 5 claims); a provider with two `EDT-3` claims for `ZZ310` is not flagged (the units-ceiling twin, which lives in
+  the acceptance test, not in the fixtures); and no rule may read `data/fixtures/labels.jsonl`.
 - **Test**: `py: acceptance/test_audit.py::test_aud1_seeded_fires_twin_does_not`.
 - **Owner**: Python, audit.
 
 ### AUD-2 A finding can be traced
 - **Law**: every finding names its rule, the law it relies on, and the claim IDs that are its evidence, sorted. Audit
-  changes no amount.
+  changes no amount. A finding is written, identically, on every claim in its evidence and on no other claim, so the
+  result does not depend on input order. A count of findings counts distinct findings.
 - **Why**: G-6 and CON-3 applied to audit; a finding without evidence cannot be reviewed.
 - **Yes**: `{"rule": "units-ceiling", "law": "EDT-3", "evidence": ["CLM-2026-000188", "CLM-2026-000190", "CLM-2026-000197"]}`.
 - **No**: `{"rule": "units-ceiling", "score": 0.91}`.

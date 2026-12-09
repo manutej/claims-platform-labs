@@ -81,16 +81,29 @@ finish the morning. Line counts exclude tests, blank lines and comments and are 
 
 Every part is a command-line filter over JSONL. HTTP is optional and thin.
 
-| Part | CLI (stdin JSONL to stdout JSONL; rejects to `--rejects`) |
+| Part | CLI (stdin JSONL to stdout JSONL; rejects to `--rejects`; amended by `WAVE2-RULINGS.md` R-1) |
 |---|---|
-| intake | `uv run claims-intake --profile fictional --rejects out/rejects.jsonl < data/fixtures/claims.jsonl > out/claim.jsonl` |
+| intake | `uv run claims-intake --profile fictional --reference data --rejects out/rejects.jsonl < data/fixtures/claims.jsonl > out/claim.jsonl` |
 | coding | `uv run claims-coding --reference data --rejects out/rejects.jsonl < out/claim.jsonl > out/coded.jsonl` |
-| edits | `java -jar parts/edits/target/edits.jar --tables data/plan --rejects out/rejects.jsonl < out/coded.jsonl > out/edited.jsonl` |
+| edits | `java -jar parts/edits/target/edits.jar --plan data/plan < out/coded.jsonl > out/edited.jsonl` |
 | adjudication | `java -jar parts/adjudication/target/adjudication.jar --plan data/plan < out/edited.jsonl > out/adjudicated.jsonl` |
-| audit | `uv run claims-audit < out/adjudicated.jsonl > out/audited.jsonl` |
+| audit | `uv run claims-audit --plan data/plan < out/adjudicated.jsonl > out/audited.jsonl` |
 | appeals | `uv run claims-appeals --adjudicated out/adjudicated.jsonl --readjudicated data/expected/readjudicated.jsonl < data/fixtures/appeals.jsonl > out/appeal-decisions.jsonl` (the second file is the Java adjudicator's committed output for the corrected claims, so appeals needs no JVM) |
 
 The `lab` script wraps them: `./lab run pipeline` runs all five in order into `out/`; `./lab run coding` runs one.
+
+One convention for the five stage filters (`WAVE2-RULINGS.md` R-1):
+
+- Records come in on stdin and go out on stdout, one JSON record per line; logs go to stderr (G-4). No positional arguments.
+- `--reference DIR` (intake, coding; default `data`) is the root of the reference tree. `--plan DIR` (edits, adjudication,
+  audit; default `data/plan`) is the plan-table directory. Defaults are relative to the working directory.
+- `--rejects FILE` (intake and coding, the two stages that refuse whole claims; required) is opened for append and created
+  if missing. Edits and adjudication deny lines and audit adds findings, so they write no reject and take no such flag.
+- Exit codes: 0 when the run finished, however many claims were refused or lines denied; 2 for a usage error (unknown
+  flag, missing value); 1 for anything else (a table that cannot be read, an input line that is not a record of the
+  stage's input shape). On 1 or 2 the message on stderr names the line number or the flag and carries no claim content.
+- Python: console script `claims-<part>` = `claims_<part>.cli:main`, with `main(argv: list[str] | None = None) -> int`.
+  Java: `<Part>Cli.main(String[] args)`, which does the same and ends with `System.exit(code)` only when the code is not 0.
 
 **HTTP layer (optional, two parts only).** `adjudication` ships `HttpMain` on the JDK's built-in
 `com.sun.net.httpserver` (no framework, at most 60 lines): `POST /v1/adjudicate` takes one edited-claim record and
