@@ -100,8 +100,8 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
   code from `data/plan/reason_codes.csv`. For every stage, records in = records out + records in `rejects.jsonl`.
 - **Why**: OIG traces overpayments to edits that were missing or "not working properly" without anyone noticing [S71, S73];
   a decision nobody can trace cannot be reviewed or appealed.
-- **Yes**: 212 claims in; 203 out of intake plus 9 rejects, each reject with `law` and `reason`.
-- **No**: 212 in, 203 out, no rejects file; or a denial with `law: null`.
+- **Yes**: 236 claims in; 227 out of intake plus 9 rejects, each reject with `law` and `reason`.
+- **No**: 236 in, 227 out, no rejects file; or a denial with `law: null`.
 - **Test**: `py: acceptance/test_global.py::test_g6_conservation_and_law_on_every_refusal`.
 - **Owner**: all parts.
 
