@@ -87,3 +87,64 @@ rounded half up.
 7. **Boundary cases from law statements, not examples.** Two assertions have no Yes or No example and come from the law
    statement only: the 29 February anniversary (ADJ-1) and DOS after `coverage_end` (ADJ-4). Flagged so the verifier
    knows they are not example-backed.
+
+## Post-rulings (spec/WAVE2-RULINGS.md a25a69b)
+
+The ASK list above is answered by the rulings. Where it conflicts with this section, this section wins.
+
+### Command
+
+```
+./mvnw -o -B -pl parts/adjudication -am verify -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+### Revision
+
+- Run at `65daa47`. The working tree then had no uncommitted changes under `parts/adjudication`, so the run is at that
+  commit's test sources. Later snapshot commits (`fbf2b7c`) carry the same files; nothing under `src/main` changed.
+
+### Counts (module `parts/adjudication`)
+
+collected 11, passed 2, failed 9, errors 0, skipped 0. The reactor's `libs/contract-java` ran 4 tests, all passed.
+
+Passed: `VersionTest.exposesVersion` (skeleton) and `G2MoneyTest.pctRoundsHalfUpInIntegerArithmetic` (see G-2 below).
+
+### Reasons (each failure is an assertion, not a compile or collection error)
+
+Every red test stops at its first assertion, which checks that the ruled entry point exists. The value assertions behind
+each one have not run, because no product code exists. Compile is clean.
+
+- `Adj1TimelyFilingTest.anniversaryDayIsTimelyNextDayIsLate`: `AssertionFailedError: lab.claims.adjudication.AdjudicationCli does not exist yet`. Next values: timely at DOS 2025-11-03, received 2026-11-03 (no PLAN-129); late case DOS 2025-11-03, received 2026-11-04 (PLAN-129, law ADJ-1; R-35 adds allowed 0, one PLAN adjustment of 18500, denial law ADJ-1).
+- `Adj2PricingTest.rateClassComesFromTheTable`: same reason. Next values: POS 11 allowed 18500, POS 22 allowed 11200, POS 10 allowed 18500, POS 98 denied PLAN-130 under ADJ-2.
+- `Adj3BenefitsTest.memberShareIsMembGroupOnly`: same reason. Next values: allowed 18500, paid 14800, PLAN-145 1500 with law ADJ-2 (R-19), MEMB-202 3700 with law ADJ-3, member share 3700 (not 5200); R-20 golden case (billed 18500): no PLAN-145, exactly one adjustment.
+- `Adj3BenefitsTest.g2HalfCentWitnessRoundsHalfUp`: same reason. Next values: member ZZM000000017, both NPIs 1900000044 (out), 350 billed, MEMB 123 (G-2 Yes: 350 × 3500 / 10000 = 122.5 rounds half up to 123), paid 227. Source: R-22, `data/plan/benefits.csv:4`, `members.jsonl:17`.
+- `Adj3BenefitsTest.networkComesFromTheRenderingNpi` (new, R-21): same reason. Next values: billing 1900000010 with rendering 1900000044, MEMB 123; billing 1900000044 with rendering 1900000010, MEMB 70 (350 × 2000 / 10000 exact).
+- `Adj3BenefitsTest.deductibleIsUsedUpAcrossTheLinesOfOneClaim` (new, R-22): same reason. Next values: member ZZM000000009 (QF-PLUS out, deductible 50000, met 25000); line 1 MEMB-201 18500, no MEMB-202, paid 0; line 2 MEMB-201 6500, MEMB-202 3600, paid 8400. Source: `members.jsonl:9`, `benefits.csv` QF-PLUS out row.
+- `Adj4EligibilityTest.coverageAndDeathAreJudgedOnDateOfService`: same reason. Next values (R-23, real members, `members.jsonl:13` and `:16`): ZZM000000016 on 2026-05-31 no PLAN-131 and paid above 0; ZZM000000013 on 2026-03-15 no PLAN-131 and no denial (paid not asserted; deductible takes the line); ZZM000000013 on 2026-03-16 PLAN-131 under ADJ-4, paid 0; ZZM000000016 on 2026-06-01 PLAN-131 under ADJ-4, paid 0.
+- `AdjudicationCliSmokeTest.runsOnItsFixtureSliceAndExitsZero`: `AssertionFailedError: lab.claims.adjudication.AdjudicationCli does not exist yet`. Next values (R-18, R-39): exit 0; stdout line 1 equals `contracts/examples/adjudicated-claim.01.json`, line 2 equals `adjudicated-claim.02.json`.
+- `HttpMainSmokeTest.startsOnAFreePortAndAnswersOneRequest`: `AssertionFailedError: lab.claims.adjudication.HttpMain does not exist yet`. Next values: `HttpMain.start(Path, int)` on port 0, POST `/v1/adjudicate` answers 200 with `adjudicated-claim.01.json`.
+
+### G-2 (G2MoneyTest): can it fail?
+
+Yes. It was not run against a planted fault in the repository, because the brief forbids product changes. Instead, a
+mutant `Money` in the scratchpad (`/tmp/claude-0/s/049810690580/scratchpad/g2-mutant`) truncates instead of rounding
+half up. Against that mutant the test fails: `G-2 Yes: 350 cents at 3500 bps is 122.5, which rounds half up to 123 ==>
+expected: <123> but was: <122>`. Against the real `libs/contract-java` `Money` it passes, because G-2 already holds there.
+So the G-2 check is not never-seen-red; it is green on the real code, and its red-capable witness is shown above.
+The red G-2 check in the module is `Adj3BenefitsTest.g2HalfCentWitnessRoundsHalfUp`.
+
+### Rulings applied
+
+R-1 (CLI flags), R-18 (seams), R-19 (PLAN-145 law ADJ-2), R-20 (zero-amount omitted), R-21 (rendering NPI selects
+network), R-22 (per-network deductible use across lines), R-23 (ADJ-4 real members), R-24 (boundaries, unchanged),
+R-35 (denied-line shape in the ADJ-1 late case), R-39 (smoke oracles against the goldens). `AdjSupport.tempPlan` and
+`realMembers` are removed, since no test uses a temp plan directory now.
+
+### Conflicts and ASKs
+
+No ruling conflicted with a test or data row. Two points to note for the verifier, and no ASK is needed:
+
+1. R-23: ZZM000000013 on its date of death is payable, but its deductible takes the whole allowed amount, so it pays 0.
+   The test asserts "not denied" and does not assert paid above 0, as the ruling says.
+2. The golden `adjudicated-claim.02.json` denies both lines under EDT-3 with PLAN adjustments equal to billed. This
+   matches R-35 and the S-3 seam; the CLI smoke compares to it exactly.
