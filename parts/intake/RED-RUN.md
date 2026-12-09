@@ -105,3 +105,21 @@ Notes: INT-1 checks billing and rendering NPI (R-10). Check order is INT-1, INT-
 not exact decimal text is refused with INT-3 and cannot be a duplicate. R-13 (house style) is not followed: the brief
 asked for mypy --strict and ruff clean, so the code is fully typed. R-37 asks this cell to update the `lines[].dx` note in
 `contracts/FHIR-MAPPING.md`; not done because the brief forbids editing contracts. Owner to apply.
+
+## Verifier follow-up (fresh verifier at ac51ee7; revision ddaf0f0)
+
+Command: `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_intake.py parts/intake -q -rfE`
+
+Counts on the current code: collected 8, failed 2, passed 6, skipped 0. The 6 passes are the existing five intake
+acceptance tests plus the skeleton test. The 2 failures are the new tests below, each red for its stated reason.
+
+Planted fault for finding 1: `procedure.py` changed `start <= dos` to `start < dos`. The new start-boundary test went red
+(`CLM-2026-000181` was refused as INT-3 instead of accepted). The plant was reverted with `git checkout`; no product file
+is changed.
+
+- **Finding 1, INT-3 start boundary** `test_int3_start_date_is_inclusive`: passes on the current code (correct), red on the plant.
+  ZZ120 at DOS 2025-10-01 accepted, DOS 2025-09-30 refused (data/plan/procedures_fictional.csv:10, `effective_date`).
+- **Finding 2, amount text with a newline** `test_int3_amount_text_with_trailing_newline_is_not_accepted`: red on the current code: `AssertionError: '185.00' plus a newline was accepted` (billed 18500). ASK: INT-3 says "decimal text" and the input shape says the same, but the law does not say whether such a line is an input-shape error (exit 1, R-1) or an INT-3 refusal. The test accepts either and refuses only the acceptance as 18500. Owner to choose.
+- **Finding 3, zero-line claim** `test_zero_line_claim_is_an_input_shape_error_not_a_duplicate`: red on the current code: `AssertionError: R-1: a zero-line claim must exit 1 (input shape), got 0`. The claim-input schema has `item` minItems 1, so the record is not a shape-valid input, and R-1 says that exits 1. No law ID covers a shape error. The test asserts only that the claim is not refused as INT-2 (the `all([])` result) and that the run exits 1. ASK: owner to say whether a shape error should be a G-6 reject with a law, or stay an exit-1 error.
+
+Lint: `mypy --strict` and `ruff check` are clean on `acceptance/test_intake.py`. G-3 (`acceptance/test_global.py`): 3 passed.

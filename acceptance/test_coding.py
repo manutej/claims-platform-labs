@@ -18,8 +18,9 @@ Product entry points (WAVE2-RULINGS.md R-2; the red cell's names, with the regis
 Every check returns the ID of the refusing law, or None when the value is accepted.
 
 COD-3 is built in two steps (BUILD-PLAN.md wave 2). The single-release form (step 2.3) is
-test_cod3_single_release_form. The two ONTOLOGY tests, test_cod3_validity_follows_date_of_service and
-test_cod3_result_is_independent_of_claim_order, need the registry and the cache key (step 2.4) and are red until then.
+test_cod3_single_release_form, which needs only codeset.is_billable. The two ONTOLOGY tests,
+test_cod3_validity_follows_date_of_service and test_cod3_result_is_independent_of_claim_order, test the registry and
+the cache key (step 2.4).
 
 A missing entry point is an assertion failure, not an import error.
 """
@@ -317,3 +318,82 @@ def test_cli_smoke_runs_on_fixture_slice(tmp_path: Path) -> None:
     assert proc.stdout == golden
     # R-5 and R-35: nothing was refused, so the rejects file is absent or empty.
     assert not rejects.exists() or rejects.read_text(encoding="utf-8") == ""
+
+
+# --- Follow-up: DOS for the release, COD-4 by seq, pre-release COD-2, malformed code -----------------------------------
+
+
+def _example_claim() -> dict[str, Any]:
+    """contracts/examples/claim.01.json as a dict: a valid intake-output claim, DOS 2026-11-11 (FY2027)."""
+    loaded: dict[str, Any] = json.loads(
+        (EXAMPLES / "claim.01.json").read_text(encoding="utf-8")
+    )
+    return loaded
+
+
+def test_cod3_release_follows_line_dos_not_received_date() -> None:
+    code_claim = _entry("claims_coding.cli", "code_claim")
+    registry = _entry("claims_coding.codeset", "load_registry")(DATA)
+    claim = _example_claim()
+    claim["diagnoses"] = [{"raw": "m722", "seq": 1}]
+    claim["lines"][0]["dos"] = "2026-09-30"  # FY2026 date
+    claim["received_date"] = "2026-10-05"  # FY2027 date
+    # The earliest line DOS governs coding (ONTOLOGY COD preamble: "a claim's date of service for coding is its
+    # earliest line DOS"; G-1: "every reference lookup ... is keyed by the line's date of service"; WAVE2-RULINGS R-35).
+    # M722 is billable in FY2026 (COD-3 Yes), so the claim is accepted under icd10cm-fy2026. Keyed by received_date,
+    # it would be FY2027, where M722 is a header, and the claim would be refused.
+    dumped = code_claim(claim, registry, AGE_EDITS).model_dump(mode="json")
+    assert "coding" in dumped, f"refused with {dumped.get('law')}, expected accepted"
+    assert dumped["coding"]["release_id"] == "icd10cm-fy2026"
+
+
+def test_cod4_principal_is_first_listed_by_seq_not_input_order() -> None:
+    code_claim = _entry("claims_coding.cli", "code_claim")
+    registry = _entry("claims_coding.codeset", "load_registry")(DATA)
+    claim = _example_claim()
+    # Input lists seq 2 before seq 1. The principal is seq 1, S52501A (COD-4 Yes: [S52501A, W010XXA] accepted).
+    claim["diagnoses"] = [{"raw": "w010xxa", "seq": 2}, {"raw": "s52501a", "seq": 1}]
+    dumped = code_claim(claim, registry, AGE_EDITS).model_dump(mode="json")
+    assert "coding" in dumped, f"refused with {dumped.get('law')}, expected accepted"
+    assert dumped["coding"]["diagnoses"][0] == {"seq": 1, "code": "S52501A"}
+
+
+def test_cod2_pre_release_codes_are_refused_by_the_billable_rule() -> None:
+    validate_dx = _entry("claims_coding.validate", "validate_dx")
+    registry = _entry("claims_coding.codeset", "load_registry")(DATA)
+    # E119 is billable in FY2026 (fy2026.tsv:4294), so a DOS before the first release is COD-3 (ONTOLOGY COD-3 Law:
+    # "A DOS before the first release's effective date ... is refused with COD-3"; WAVE2-RULINGS R-3). Both readings
+    # below agree on this one.
+    assert validate_dx("E119", "2025-09-30", registry) == "COD-3"
+    # S72001 is billable in no release. WAVE2-RULINGS R-3 says "S72001 ... COD-2 on any date", but the same ruling
+    # and ONTOLOGY COD-3 say a pre-release DOS is COD-3. Those readings conflict (ASK 6), so only refusal is asserted.
+    assert validate_dx("S72001", "2025-09-30", registry) is not None
+
+
+def test_malformed_code_is_refused_and_later_claims_are_still_coded(
+    tmp_path: Path, capsys: Any
+) -> None:
+    run = _entry("claims_coding.cli", "run")
+    registry = _entry("claims_coding.codeset", "load_registry")(DATA)
+    # An 8-character diagnosis (S72001AB) is in no table. COD-2: "a diagnosis code is valid only if the release table
+    # has it with billable = 1", so it is refused with a reject record (G-6: "A refused claim is written only to the
+    # rejects file"; records in = records out + rejects). Coding carries on: the next claim is still coded, and the
+    # run exits 0 (WAVE2-RULINGS R-1: exit 1 is for an input line that is not a record of the input shape; an
+    # 8-character string is a valid input shape, as claim-input.schema.json allows any non-empty string).
+    bad = _example_claim()
+    bad["claim_id"] = "CLM-2026-000901"
+    bad["diagnoses"] = [{"raw": "s72001ab", "seq": 1}]
+    good = _example_claim()  # CLM-2026-000171, accepted
+    rejects_path = tmp_path / "rejects.jsonl"
+    with rejects_path.open("w", encoding="utf-8") as rejects:
+        status = run([json.dumps(bad), json.dumps(good)], registry, AGE_EDITS, rejects)
+    assert status == 0, f"run exited {status} instead of carrying on"
+    out_lines = capsys.readouterr().out.splitlines()
+    coded = [json.loads(line) for line in out_lines]
+    # The valid claim is coded and written to stdout.
+    assert [c.get("claim_id") for c in coded] == ["CLM-2026-000171"]
+    # The malformed claim is one reject record with the claim ID and a law and reason (G-6). The law ID is ASK 7.
+    rejected = [json.loads(line) for line in rejects_path.read_text().splitlines()]
+    assert [r.get("claim_id") for r in rejected] == ["CLM-2026-000901"]
+    assert rejected[0].get("law") is not None
+    assert rejected[0].get("reason") is not None

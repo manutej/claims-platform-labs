@@ -273,3 +273,65 @@ def test_int3_amounts_exact_and_codes_from_table(tmp_path: Path) -> None:
     _assert_refused(run, "CLM-2026-000161", "INT-3", REASON_INT3)
     # WAVE2-RULINGS R-37: intake writes every diagnosis seq of the claim on every line; the base claim has one.
     assert _assert_accepted(run, "CLM-2026-000151")["lines"][0]["dx"] == [1]
+
+
+def _raw_run(
+    tmp_path: Path, text: str
+) -> tuple[subprocess.CompletedProcess[str], dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Run the CLI on exact stdin text, without the input-schema check, and return its exit and both outputs."""
+    assert CLI.exists(), f"{CLI.name} is not installed in the workspace venv yet (no console script in parts/intake)"
+    rejects_path = Path(tempfile.mkdtemp(dir=tmp_path)) / "rejects.jsonl"
+    proc = subprocess.run(
+        [str(CLI), "--profile", "fictional", "--reference", str(REFERENCE), "--rejects", str(rejects_path)],
+        input=text,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    rejects_text = rejects_path.read_text(encoding="utf-8") if rejects_path.exists() else ""
+    accepted = {rec["claim_id"]: rec for rec in _jsonl(proc.stdout)}
+    rejected = {rec["claim_id"]: rec for rec in _jsonl(rejects_text)}
+    return proc, accepted, rejected
+
+
+def test_int3_start_date_is_inclusive(tmp_path: Path) -> None:
+    # WAVE2-RULINGS R-9 and INT-3 Law: active when start <= DOS, both ends inclusive. ZZ120 starts 2025-10-01
+    # (data/plan/procedures_fictional.csv:10). DOS equal to the start is accepted; the day before is not.
+    run = _run(
+        tmp_path,
+        [
+            _claim("CLM-2026-000181", lines=[_line(1, "ZZ120", dos="2025-10-01", amount="185.00")]),
+            _claim("CLM-2026-000182", lines=[_line(1, "ZZ120", dos="2025-09-30", amount="185.00")]),
+        ],
+    )
+    _assert_accepted(run, "CLM-2026-000181")
+    _assert_refused(run, "CLM-2026-000182", "INT-3", REASON_INT3)
+
+
+def test_int3_amount_text_with_trailing_newline_is_not_accepted(tmp_path: Path) -> None:
+    # INT-3 Law: "a billed amount arrives as decimal text with at most two decimals". "185.00" plus a newline is not
+    # decimal text, and the input shape (claim-input.schema.json, net.value pattern ^[0-9]+(\.[0-9]+)?$) does not match
+    # it either. ASK (see RED-RUN.md, Verifier follow-up): the law does not say whether such a line is an input-shape
+    # error (exit 1, R-1) or an INT-3 refusal. Both are asserted as acceptable; accepting it as 18500 is not.
+    claim = _claim("CLM-2026-000183", lines=[_line(1, "ZZ120", amount="185.00")])
+    claim["item"][0]["net"]["value"] = "185.00\n"
+    proc, accepted, rejected = _raw_run(tmp_path, json.dumps(claim, sort_keys=True) + "\n")
+    accepted_record = accepted.get("CLM-2026-000183")
+    assert accepted_record is None, f"'185.00' plus a newline was accepted: {accepted_record}"
+    if proc.returncode == 0:
+        record = rejected.get("CLM-2026-000183")
+        assert record is not None and (record["law"], record["reason"]) == ("INT-3", REASON_INT3), record
+    else:
+        assert proc.returncode == 1, f"unexpected exit {proc.returncode}: {proc.stderr.strip()}"
+
+
+def test_zero_line_claim_is_an_input_shape_error_not_a_duplicate(tmp_path: Path) -> None:
+    # claim-input.schema.json: "item" has minItems 1, so a claim with no lines is not a record of the input shape.
+    # WAVE2-RULINGS R-1: an input line that is not a record of the stage's input shape exits 1 and names its line.
+    # No law ID covers a shape error, so the test asserts only that the claim is not refused as a duplicate (INT-2),
+    # which is what `all([])` produces today. ASK (see RED-RUN.md, Verifier follow-up): which law or exit applies.
+    claim = _claim("CLM-2026-000184", lines=[])
+    proc, accepted, rejected = _raw_run(tmp_path, json.dumps(claim, sort_keys=True) + "\n")
+    assert proc.returncode == 1, f"R-1: a zero-line claim must exit 1 (input shape), got {proc.returncode}"
+    assert "CLM-2026-000184" not in accepted, "a zero-line claim must not be written as a claim"
+    assert rejected.get("CLM-2026-000184", {}).get("law") != "INT-2", "a zero-line claim is not a duplicate (INT-2)"
