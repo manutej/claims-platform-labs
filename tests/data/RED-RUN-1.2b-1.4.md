@@ -125,3 +125,38 @@ Every red above is an `AssertionError` or a bun `expect` failure. None is a KeyE
 4. §7.8 says no other provider reaches either AUD-1 threshold. The units-ceiling part is checked as fewer than 3 EDT-3 labelled claims per code per non-audit provider. The EDT-3 row (three ZZ310 claims from one provider) may conflict with this if those three share a provider outside the audit pair. The test will show it when the fixtures exist.
 5. Bypass-saturation is checked on every claim billed by each non-audit provider, including edge claims.
 6. `test_provenance.py` is now red for the new sources and outputs, as §7.4 intends. It turns green when 1.2b outputs exist and are pinned. The rebuild test still uses the four built outputs, because the three §2.3 files are not fetcher output in the build.
+
+## ASK from green (cell 1.4, `tools/gen-fixtures.ts`, 2026-12-09)
+
+Green revision base: `44891f9`. Nothing committed. The generator writes `data/fixtures/` for `--seed 1`.
+
+1. **INT-1 "leading 3" (DATA.md §4 line 128) against G-3 (`acceptance/test_global.py`).** The only faithful form of the
+   case is the one in ONTOLOGY INT-1: a ten-digit NPI starting with 3 whose check digit is otherwise right (the file has
+   `3900000024`, billing and rendering). G-3 flags every ten-digit token that does not start with 1 or 2 ("NPI-shaped
+   value must start with 1 or 2 and fail the real check digit") in every shipped text file, `data/fixtures/` included.
+   So two tests are red and stay red, by design, rather than bend the data:
+   - `tools/gen-fixtures.test.ts`: `every identifier in the fixtures passes G-3` (2 findings, both the same value)
+   - `acceptance/test_global.py::test_g3_no_shipped_identifier_is_real` (the same value, once `data/fixtures/` exists)
+   The INT-1 bun test itself passes (it asks for an NPI with a leading 3, any length). Owner to choose one:
+   (a) let G-3 skip the one INT-1 leading-3 value in `data/fixtures/claims.jsonl` (an allowlist of one value that is
+   still checked against the real check digit), or (b) change the case to a nine-digit value starting with 3, which
+   loses the "check digit otherwise right" half of the case. Not done here: either choice rewrites a spec line or a
+   detector, and neither is the generator's to make.
+   Also note: ONTOLOGY INT-1's wrong-check example (value withheld: it passes the real check) is the REAL check digit for stem `190000001` (DATA.md §5:
+   real 3, fictional 0), so G-3 would flag it. The fixture uses a digit that is neither the fictional nor the real one.
+2. **Flag 4 (units-ceiling), resolved without a conflict.** The three EDT-3 `ZZ310` claims are billed by the audit
+   provider `1900000028`, not by a provider outside the pair. §7.8 says "no other provider reaches either AUD-1
+   threshold", and the red test enforces it for every non-audit provider, so the units-ceiling finding belongs to the
+   audit side. Result: `1900000028` trips both rules (bypass-saturation and units-ceiling), the twin `1900000036`
+   trips neither, and the target of 2 audit findings holds. If the owner wants the units-ceiling finding on a
+   third provider, §7.8 and the red test must say so first.
+3. **Appeals (DATA.md §4 line 149).** The twelve rows cover: four overturns (ADJ-1, ADJ-4, EDT-3, ADJ-2 with their
+   evidence), two upheld (appealable law, evidence missing), EDT-2 and EDT-1 (not appealable), one appeal of a paid
+   line, day 180 and day 181 of APL-1, and the repeat. ONTOLOGY APL-2 says non-appealable and paid lines are
+   "dismissed" in the Law line but shows `upheld` for an EDT-2 note in its example; the fixture does not choose, it
+   only supplies the inputs. The expected outcomes are the pipeline's to produce.
+4. **Size budget (`tests/data/test_provenance.py::test_vendored_data_stays_inside_the_size_budget`, cap 13,000,000).**
+   `data/` held 12,949,731 bytes before this cell; the three fixture files add 186,731 (claims 173,617, labels 10,856,
+   appeals 2,258), so the total is 13,136,462 and the test is red. The claims are already canonical (sorted keys, no
+   spaces) and the FHIR shape is fixed by `claim-input.schema.json`, so the bytes cannot shrink. Owner to raise the
+   cap (13,500,000 leaves room) or to say what to cut; not changed here (it is a test).

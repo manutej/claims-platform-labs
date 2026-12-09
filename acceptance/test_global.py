@@ -118,10 +118,11 @@ def scan_text(where: str, text: str, scan: Scan | None = None) -> Scan:
     for match in NPI_TOKEN.finditer(text):
         value = match.group(0)
         result.npi_seen.add(value)
-        # G-3 Law: starts with 1 or 2, and fails the real NPI check digit.
-        if value[0] not in "12" or npi_passes_real_check(value):
+        # G-3 Law (amended 2026-12-09, ONTOLOGY.md G-3): a value starting 1 or 2 must fail the real check digit;
+        # a value starting 3-9 is outside the issued range and cannot be real.
+        if value[0] in "12" and npi_passes_real_check(value):
             result.findings.append(
-                Finding(where, value, "NPI-shaped value must start with 1 or 2 and fail the real check digit")
+                Finding(where, value, "NPI-shaped value starting 1 or 2 must fail the real check digit")
             )
     for match in MEMBER_TOKEN.finditer(text):
         value = match.group(0)

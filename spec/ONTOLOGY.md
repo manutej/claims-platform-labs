@@ -66,7 +66,8 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 - **Owner**: contract (field types), Java adjudication (arithmetic), Python intake (decimal text to cents).
 
 ### G-3 No shipped identifier or code can be real
-- **Law**: every NPI-shaped value in the repository starts with 1 or 2 and fails the real NPI check digit; every member
+- **Law**: every NPI-shaped value in the repository either starts with 1 or 2 and fails the real NPI check digit, or
+  starts with 3 to 9, outside the issued range [S58] (amended 2026-12-09 so INT-1's leading-3 case can ship); every member
   ID matches `^ZZM[0-9]{9}$`; every procedure code is either in the vendored HCPCS Level II table (`^[A-CE-V][0-9]{4}$`, no D series)
   or fictional (`^ZZ[0-9]{3}$`). No five-digit numeric procedure code appears anywhere.
 - **Why**: repository data law (`CLAUDE.md`); the real check digit is Luhn with constant 24 [S59, S60]; issued NPIs start

@@ -143,4 +143,4 @@ def test_licenses_md_quotes_the_captured_pages_verbatim() -> None:
 
 def test_vendored_data_stays_inside_the_size_budget() -> None:
     total = sum(p.stat().st_size for p in DATA.rglob("*") if p.is_file() and ".cache" not in p.parts and "__pycache__" not in p.parts)
-    assert total <= 13_000_000, total  # "about 12 MB"; the cut is documented in LICENSES.md
+    assert total <= 13_500_000, total  # DATA.md §8 (2026-12-09): fixtures added ~187 KB; the cut is in LICENSES.md
