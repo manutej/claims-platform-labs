@@ -250,7 +250,7 @@ reason above when the zip is absent, and otherwise also checks the recomputed di
 `tests/data/test_provenance.py`, `test_sources_json_records_url_date_and_sha256` asserts that the source names equal
 its three `URLS` and that every source is over 1,000,000 bytes, and `test_output_checksums_match_sources_json`
 asserts that the outputs equal its four `OUTPUTS`: both must be extended for the new sources (the April zip, the
-code-editor zip of 654,925 bytes, the place-of-service page) and the new outputs, or they turn red when 1.2b goes green.
+code-editor zip of 1,223,686 bytes (amended 2026-12-09: 654,925 was the research capture's extracted-text size, not the zip; the zip at the same URL, sha256 225669bf…, is 1,223,686 bytes), the place-of-service page) and the new outputs, or they turn red when 1.2b goes green.
 
 **7.5 `releases.json` third row.** Ruling: the shape proxy is the whole of 1.2b's duty. "A third row needs no code
 change" is a property of the loader, so it is asserted with COD-3 in the coding lane: write a temporary

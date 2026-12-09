@@ -20,7 +20,7 @@ URLS = {
     "hcpcs-2027-jan": CMS + "january-2027-alpha-numeric-hcpcs-file.zip",
 }
 # DATA.md §7.4 (new sources, added by the 1.2b cell). The two non-ICD sources are keyed by URL: §7 names only the
-# April source. The code-editor zip is 654,925 bytes (§7.4); the place-of-service page's size is not ruled.
+# April source. The code-editor zip is 1,223,686 bytes (§7.4 as amended 2026-12-09); the place-of-service page's size is not ruled.
 APRIL_URL = CMS + "april-1-2026-code-descriptions-tabular-order.zip"
 CODE_EDITOR_URL = CMS + "definition-medicare-code-edits-v43-1.zip"
 POS_URL = "https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets"
@@ -65,9 +65,9 @@ def test_sources_json_records_url_date_and_sha256() -> None:
     april = by_url[APRIL_URL]
     assert april["name"] == "icd10cm-2026-april"
     assert april["bytes"] == 2_242_530 and april["retrieved"] == "2026-12-09"
-    # DATA.md §7.4: the code-editor zip is 654,925 bytes, so the over-1,000,000 rule does not apply to it.
+    # DATA.md §7.4: the code-editor zip is 1,223,686 bytes (amended 2026-12-09; 654,925 was extracted text, not the zip).
     code_editor = by_url[CODE_EDITOR_URL]
-    assert code_editor["bytes"] == 654_925 and len(code_editor["sha256"]) == 64
+    assert code_editor["bytes"] == 1_223_686 and len(code_editor["sha256"]) == 64
     pos = by_url[POS_URL]
     assert pos["bytes"] > 0 and len(pos["sha256"]) == 64 and pos["retrieved"] == "2026-12-09"
 
