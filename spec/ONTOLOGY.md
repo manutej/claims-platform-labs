@@ -167,7 +167,8 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 ### INT-2 A duplicate is the same service, not merely the same code on the same day
 - **Law**: the duplicate key of a line is (member ID, rendering NPI, DOS, procedure code, sorted modifiers, units,
   billed cents). A claim is rejected as a duplicate only when every one of its lines matches the key of a line
-  already accepted in the batch. The batch is the input of one run; the first claim in input order is the one kept.
+  already accepted in the batch. The batch is the input of one run; among duplicates the claim with the lowest claim ID is kept,
+  whatever the input order (wave 3 ruling W3-1).
   The billing NPI is not in the key.
 - **Why**: OIG found duplicate professional claims paid because "CMS did not have claim system edits to prevent and detect"
   them [S72, S73]; the opposite failure rejects a legitimate second side.
