@@ -23,16 +23,21 @@ runtime, so no real-valid NPI and no five-digit code appears as a literal in thi
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
+import os
 import re
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 SELF = Path(__file__).resolve()
+REFERENCE = REPO / "data"
+FIXTURE_CLAIMS = REPO / "data" / "fixtures" / "claims.jsonl"
 NOT_SHIPPED_DIRS = ("spec", "tools")
 VENDORED_TOOL_FILES = frozenset({"mvnw", "mvnw.cmd"})  # Maven wrapper: 2^32 constant, not an identifier
 LUHN_PREFIX = "80840"
@@ -204,3 +209,159 @@ def test_detector_flags_planted_five_digit_code() -> None:
     assert [f.value for f in flagged] == [planted], "detector missed a planted five-digit code"
     # Control: the G-3 Yes codes (ZZ120, G0008) are not five-digit numbers and must not be flagged.
     assert scan_text("control.csv", "code\nZZ120\nG0008\n").findings == [], "detector flagged a clean code"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# G-1, G-4, G-5: whole-run laws (spec/ONTOLOGY.md G-1, G-4, G-5; spec/BUILD-PLAN.md cells 3.5 and 3.6).
+#
+# The stages run as their console scripts do: `main(argv)` of claims_intake.cli and claims_coding.cli, with R-1 flags
+# and stdin (spec/WAVE2-RULINGS.md R-1). Each stage runs in a child interpreter, so PYTHONPATH decides which source is
+# tested, and PYTHONHASHSEED and the forced run date belong to one run. RUNNER is the only addition to the product
+# call: when LAB_FORCED_DATE is set, the child's clock answers that date.
+# ---------------------------------------------------------------------------------------------------------------------
+
+RUNNER = """
+import datetime as _dt, importlib, os, sys, time as _time
+_forced = os.environ.get("LAB_FORCED_DATE")
+if _forced:
+    _day = _dt.date.fromisoformat(_forced)
+    class _FrozenDate(_dt.date):
+        @classmethod
+        def today(cls):
+            return cls(_day.year, _day.month, _day.day)
+    class _FrozenDatetime(_dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(_day.year, _day.month, _day.day, 12, tzinfo=tz)
+        @classmethod
+        def utcnow(cls):
+            return cls(_day.year, _day.month, _day.day, 12)
+    _dt.date = _FrozenDate
+    _dt.datetime = _FrozenDatetime
+    _time.time = lambda: _dt.datetime(_day.year, _day.month, _day.day, 12, tzinfo=_dt.timezone.utc).timestamp()
+sys.exit(importlib.import_module(sys.argv[1]).main(sys.argv[2:]))
+"""
+
+CLAIM_ID_FIRST = "CLM-2026-000001"  # data/fixtures/claims.jsonl:1: DOS 2025-10-07, diagnosis M722
+RUN_DATES = ("1999-01-01", "2026-12-09", "2031-01-01")  # G-1: any run date, including one after FY2027 starts
+CANARIES = ("ZZM000000027", "1998-09-09", "M722", "G4733", "I10", "ZZ203", "1900000101")  # claims.jsonl:1 claim content
+
+
+@dataclass(frozen=True)
+class StageRun:
+    stdout: bytes
+    stderr: bytes
+    rejects: bytes
+    returncode: int
+
+
+def _run_stage(module: str, rejects: Path, stdin: bytes, *, seed: str, forced: str | None) -> StageRun:
+    env = {key: value for key, value in os.environ.items() if key != "LAB_FORCED_DATE"}
+    env["PYTHONHASHSEED"] = seed
+    if forced is not None:
+        env["LAB_FORCED_DATE"] = forced
+    rejects.parent.mkdir(parents=True, exist_ok=True)
+    rejects.touch()
+    args = ["--reference", str(REFERENCE), "--rejects", str(rejects)]
+    done = subprocess.run(
+        [sys.executable, "-c", RUNNER, module, *args],
+        input=stdin, capture_output=True, env=env, cwd=REPO, check=False,
+    )
+    return StageRun(done.stdout, done.stderr, rejects.read_bytes(), done.returncode)
+
+
+def _pipeline(workdir: Path, claims: bytes, *, seed: str, forced: str | None) -> tuple[StageRun, StageRun]:
+    """Intake then coding, each with its own rejects file. Returns (intake, coding)."""
+    intake = _run_stage("claims_intake.cli", workdir / "intake-rejects.jsonl", claims, seed=seed, forced=forced)
+    coding = _run_stage("claims_coding.cli", workdir / "coding-rejects.jsonl", intake.stdout, seed=seed, forced=forced)
+    return intake, coding
+
+
+def _ids(data: bytes) -> list[str]:
+    return [str(json.loads(line)["claim_id"]) for line in data.decode("utf-8").splitlines() if line.strip()]
+
+
+def _in_order(ids: list[str], reference: list[str]) -> bool:
+    """G-5: every id appears once, and in the order it has in the reference list."""
+    position = {claim_id: index for index, claim_id in enumerate(reference)}
+    indices = [position[claim_id] for claim_id in ids]
+    return indices == sorted(indices) and len(set(ids)) == len(ids)
+
+
+def test_g1_output_is_independent_of_run_date(tmp_path: Path) -> None:
+    claims = FIXTURE_CLAIMS.read_bytes()
+    runs = {day: _pipeline(tmp_path / day, claims, seed="1", forced=day) for day in RUN_DATES}
+    for day, (intake, coding) in runs.items():
+        assert intake.returncode == 0 and coding.returncode == 0, (
+            f"G-1: a stage failed on run date {day}: {coding.stderr[:200]!r}"
+        )
+    base_intake, base_coding = runs[RUN_DATES[0]]
+    for day in RUN_DATES[1:]:
+        intake, coding = runs[day]
+        assert intake.stdout == base_intake.stdout and intake.rejects == base_intake.rejects, (
+            f"G-1: intake output changed with the run date ({day} against {RUN_DATES[0]})"
+        )
+        assert coding.stdout == base_coding.stdout and coding.rejects == base_coding.rejects, (
+            f"G-1: coding output changed with the run date ({day} against {RUN_DATES[0]})"
+        )
+    # G-1 Yes, on fixture data: DOS 2025-10-07 is inside FY2026 (data/icd10cm/releases.json: effective 2025-10-01 to
+    # 2026-09-30), where M722 is billable (data/icd10cm/fy2026.tsv:19245, billable 1). Judged against FY2026 on any run date.
+    _, coding_2031 = runs["2031-01-01"]
+    accepted = {str(r["claim_id"]): r for r in map(json.loads, coding_2031.stdout.decode("utf-8").splitlines())}
+    witness = accepted.get(CLAIM_ID_FIRST)
+    assert witness is not None, (
+        f"G-1: {CLAIM_ID_FIRST} is not coded on run date 2031-01-01; rejects: {coding_2031.rejects[:200]!r}"
+    )
+    assert witness["coding"]["release_id"] == "icd10cm-fy2026", (
+        f"G-1: {CLAIM_ID_FIRST} with DOS 2025-10-07 judged against {witness['coding']['release_id']}, not icd10cm-fy2026"
+    )
+
+
+def test_g4_canary_values_never_reach_logs(tmp_path: Path) -> None:
+    first = json.loads(FIXTURE_CLAIMS.read_text(encoding="utf-8").splitlines()[0])
+    first["provider"]["identifier"]["value"] = "3900000101"  # G-3 Yes shape: starts with 3, so INT-1 refuses it
+    line = json.dumps(first, separators=(",", ":")).encode("utf-8") + b"\n"
+    intake = _run_stage("claims_intake.cli", tmp_path / "intake-rejects.jsonl", line, seed="1", forced=None)
+    assert intake.returncode == 0, f"G-4: intake exited {intake.returncode}"
+    # G-4 Yes: `WARN intake reject claim_id=... law=...`, one line for the one refusal, nothing else.
+    expected_line = f"WARN intake reject claim_id={CLAIM_ID_FIRST} law=INT-1"
+    assert intake.stderr.decode("utf-8").splitlines() == [expected_line], (
+        f"G-4: a log line carries more than IDs and the law: {intake.stderr[:300]!r}"
+    )
+    for canary in CANARIES:
+        assert canary.encode("utf-8") not in intake.stderr, f"G-4: claim content {canary} reached the intake log"
+    # A malformed copy of the same record: the message names the input line, never its content.
+    truncated = line[: line.index(b"ZZM") + 12]
+    intake_bad = _run_stage("claims_intake.cli", tmp_path / "intake-bad.jsonl", truncated, seed="1", forced=None)
+    coding_bad = _run_stage("claims_coding.cli", tmp_path / "coding-bad.jsonl", truncated, seed="1", forced=None)
+    for name, run in (("intake", intake_bad), ("coding", coding_bad)):
+        assert run.returncode == 1 and run.stderr, f"G-4: {name} did not report the malformed line"
+        for canary in CANARIES:
+            assert canary.encode("utf-8") not in run.stderr, f"G-4: claim content {canary} reached the {name} log"
+
+
+def test_g5_two_runs_are_byte_identical(tmp_path: Path) -> None:
+    claims = FIXTURE_CLAIMS.read_bytes()
+    # Two processes with different hash seeds, so a set iterated in hash order would differ between them.
+    first = _pipeline(tmp_path / "run-a", claims, seed="1", forced=None)
+    second = _pipeline(tmp_path / "run-b", claims, seed="2", forced=None)
+
+    def digests(run: tuple[StageRun, StageRun]) -> dict[str, str]:
+        intake, coding = run
+        outputs = {
+            "intake.jsonl": intake.stdout,
+            "intake-rejects.jsonl": intake.rejects,
+            "coding.jsonl": coding.stdout,
+            "coding-rejects.jsonl": coding.rejects,
+        }
+        return {name: hashlib.sha256(data).hexdigest() for name, data in outputs.items()}
+
+    differing = [name for name, digest in digests(first).items() if digest != digests(second)[name]]
+    assert not differing, f"G-5: two runs of the same input differ in {differing}"
+    # G-5 Law: output order equals input order. Intake keeps input order; coding keeps intake's order.
+    input_ids = [str(json.loads(line)["id"]) for line in claims.decode("utf-8").splitlines() if line.strip()]
+    intake_ids = _ids(first[0].stdout)
+    coding_ids = _ids(first[1].stdout)
+    assert _in_order(intake_ids, input_ids), "G-5: intake output is not in input order"
+    assert coding_ids, "G-5: coding emitted no claims, so the two-run check proves nothing"
+    assert _in_order(coding_ids, intake_ids), "G-5: coding output is not in the order of its input"
