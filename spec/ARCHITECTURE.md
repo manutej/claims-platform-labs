@@ -55,7 +55,7 @@ finish the morning. Line counts exclude tests, blank lines and comments and are 
 
 ```json
 {"schema_version":"1.0","claim_id":"CLM-2026-000131","received_date":"2026-11-03",
- "member":{"member_id":"ZZM000000042","dob":"1961-03-04"},
+ "member":{"member_id":"ZZM000000042","dob":"2007-12-20"},
  "billing_npi":"1900000010","rendering_npi":"1900000028",
  "diagnoses":[{"seq":1,"raw":"S72.001A"}],
  "lines":[{"line":1,"dos":"2026-10-14","pos":"11","procedure":"ZZ120","modifiers":["RT"],"units":1,"billed_cents":18500,"dx":[1]}],

@@ -368,7 +368,7 @@ def test_f4_vision_frames_carry_an_eye_diagnosis() -> None:
         claim = _claims()[cid]
         if "V2020" not in {proc for proc, _dos, _pos in _lines_of(claim)}:
             continue
-        if not any(EYE_DX.fullmatch(dx) for dx in _dx_of(claim)):
+        if not any(EYE_DX.match(dx) for dx in _dx_of(claim)):  # ruling: eye chapter H00-H59 by prefix (codes are 3-7 chars)
             problems.append(f"{cid} V2020 with {_dx_of(claim)}")
     assert not problems, "F-4 vision frames without an eye diagnosis:\n" + "\n".join(problems)
 
@@ -456,7 +456,10 @@ def test_f6_no_fee_value_is_shared_by_more_than_three_codes() -> None:
 
 
 def test_f7_appeal_dates_run_claim_created_then_filed_then_decided() -> None:
-    """F-7: for every appeal, claim created date <= filed_date <= decision_date.
+    """F-7: for every appeal, claim created date <= decision_date <= filed_date.
+
+    Ruling 2026-12-09: decision_date is the original claim decision; APL-1 counts the 180-day window from it to
+    filing, so filing follows the decision. The review's defect (decided before the claim existed) stays caught.
 
     Today every decision_date is 2026-11-10, before the appeal was filed (APL-2027-0001 is filed 2026-11-24), and
     APL-2027-0009 is filed on 2026-11-18, before its claim (000196) was created on 2026-11-19.
@@ -468,7 +471,7 @@ def test_f7_appeal_dates_run_claim_created_then_filed_then_decided() -> None:
         created = str(claims[cid]["created"]) if cid in claims else "missing"
         filed = str(rec["filed_date"])
         decided = str(rec["decision_date"])
-        if not (created <= filed <= decided):
+        if not (created <= decided <= filed):
             problems.append(f"{rec['appeal_id']} on {cid}: created {created}, filed {filed}, decided {decided}")
     assert not problems, "F-7 appeal dates out of order:\n" + "\n".join(problems)
 

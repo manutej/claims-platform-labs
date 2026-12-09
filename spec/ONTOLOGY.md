@@ -84,7 +84,7 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 - **Why**: a diagnosis next to a member identifier is protected health information even in a test system; habits taught
   here carry to production (author-derived bug class, no public incident cited).
 - **Yes**: `WARN intake reject claim_id=CLM-2026-000131 law=INT-1`.
-- **No**: `WARN intake reject INT-1: {'member_id': 'ZZM000000042', 'dob': '1961-03-04', 'diagnoses': ['E1165'], ...}`.
+- **No**: `WARN intake reject INT-1: {'member_id': 'ZZM000000042', 'dob': '2007-12-20', 'diagnoses': ['E1165'], ...}`.
 - **Test**: `py: acceptance/test_global.py::test_g4_canary_values_never_reach_logs`; `java: G4LogCanaryTest.canaryAbsentFromLogs`.
 - **Owner**: all parts.
 

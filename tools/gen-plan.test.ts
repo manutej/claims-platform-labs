@@ -139,7 +139,7 @@ describe("content rules", () => {
   });
   test("members: ZZM ids, no names, the age spread, leap days, one death, one coverage end", () => {
     const m = jsonl("members.jsonl");
-    expect(Object.keys(m[0]!)).toEqual(["member_id", "dob", "plan_id", "coverage_start", "coverage_end", "date_of_death", "deductible_met_cents"]);
+    expect(Object.keys(m[0]!)).toEqual(["member_id", "dob", "plan_id", "coverage_start", "coverage_end", "date_of_death", "deductible_met_cents", "sex"]  /* sex: DATA.md §9, data review R1 F-2 */);
     expect(new Set(m.map((x) => x.member_id)).size).toBe(40);
     for (const x of m) expect(x.member_id).toMatch(/^ZZM[0-9]{9}$/);
     expect(m.some((x) => x.member_id === "ZZM000000042")).toBe(true);
@@ -156,7 +156,7 @@ describe("content rules", () => {
     const ages = new Set(m.map((x) => age(String(x.dob))));
     for (const want of [0, 1, 9, 14, 15, 17, 18, 64, 65, 90]) expect(ages.has(want)).toBe(true);
     for (const x of m) expect(["QF-STANDARD", "QF-PLUS"]).toContain(x.plan_id as string);
-    for (const x of m) expect(Object.keys(x).some((k) => /name|address|sex|phone|email/i.test(k))).toBe(false);
+    for (const x of m) expect(Object.keys(x).some((k) => /name|address|phone|email/i  /* sex allowed: DATA.md §9, data review R1 F-2 */.test(k))).toBe(false);
   });
   test("providers: 12, the audit pair, fictional NPIs only", () => {
     const p = jsonl("providers.jsonl");
