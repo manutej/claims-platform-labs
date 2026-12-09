@@ -1,65 +1,43 @@
-// The curated diagnosis list for clean claims (DATA.md section 4: 40 to 60 real codes, each billable in the release for
-// its date, none in an age list except Z0000 for adults) and the rules that pair diagnoses with procedures.
-import { Deck, type Rng } from "./rng";
-import { billableOn, type Tables } from "./tables";
+// Diagnoses that ride along with a clean claim's first diagnosis. The first diagnosis, and every pairing with a procedure,
+// comes from the scenario table (DATA.md section 9); this file only adds the second and third codes, and keeps them
+// clinically sane: nothing a child cannot have (F-3), nothing a mobility or surgical line cannot sit beside (F-4).
+import type { Ctx } from "./ctx";
+import type { Tables } from "./tables";
+import { billableOn } from "./tables";
 
-export type Kind = "PREV" | "DIAB" | "INJ" | "INF" | "GEN";
-
-export const INJ7 = [
-  "S52501A", "S72001A", "T360X1A", "S0990XA", "S82101A", "S8010XA", "S93401A", "S6000XA", "S8990XA", "T391X1A",
-  "S060X0A", "S9031XA", "S7001XA", "S42001A", "S62101A",
-];
 export const EXT = "W010XXA"; // external cause: never first (COD-4)
-export const PREV_DX: Record<string, string> = {
-  G0008: "Z23", G0009: "Z23", G0438: "Z0000", G0439: "Z0000", G0101: "Z1231", Q0091: "Z124", G0102: "Z125", G0103: "Z125", G0121: "Z1211",
-};
-export const INFX = ["N390", "J189", "L03115", "J069", "J0190", "H6690", "B349", "N3000", "J029"];
-export const CHRONIC = [
-  "I10", "E119", "E1165", "E785", "K219", "G4733", "F329", "E039", "J449", "D649", "E538", "I4891", "M2550", "M5450", "R5383", "R071", "R109", "G8929",
-];
-export const SINGLE_RELEASE = ["M722", "M7221"]; // billable in exactly one release (DATA.md 7.9)
-export const CURATED = [...INJ7, EXT, ...new Set(Object.values(PREV_DX)), ...INFX, ...CHRONIC, ...SINGLE_RELEASE];
-const INJECTION_DX = ["N390", "J189", "L03115"]; // DATA.md 7.7: J0696 goes with an infection
+const PEDIATRIC = ["J069", "J029", "J0190", "H6690", "B349", "R509"];
+const ADULT_CHRONIC = ["I10", "E785", "K219", "E039", "G4733", "F329", "E119", "E1165", "G8929", "M5450", "D649", "E538"];
+const OLDER_CHRONIC = ["I4891", "J449"]; // from age 40
+const TEEN_MISC = ["M2550", "R109", "R5383"];
+const NEVER_TOGETHER = [["E119", "E1165"], ["N390", "N3000"]]; // one condition, two codes
+const ZERO_SECONDARY = ["Z23", "Z124", "Z1231", "Z125"]; // vaccine and sex-specific screening stand alone
+const COMPANIONS = ["Z0000", "Z1211"]; // a wellness or colon visit may list one chronic condition
 
-export class DxPicker {
-  private decks: Record<"inj" | "infx" | "chronic" | "diab" | "inj3" | "urin" | "b12", Deck<string>>;
+export const isInjury = (dx: string): boolean => /^S/.test(dx);
+export const isHeadOrPoisoning = (dx: string): boolean => /^(S06|S09|T3[6-9]|T[45][0-9]|T6[0-5])/.test(dx);
+const isEye = (dx: string): boolean => /^H[0-5][0-9]/.test(dx);
 
-  constructor(private readonly rng: Rng, private readonly t: Tables) {
-    this.decks = {
-      inj: new Deck(INJ7, rng), infx: new Deck(INFX, rng), chronic: new Deck(CHRONIC, rng),
-      diab: new Deck(["E119", "E1165"], rng), inj3: new Deck(INJECTION_DX, rng),
-      urin: new Deck(["N3000", "N390"], rng), b12: new Deck(["E538", "D649"], rng),
-    };
-  }
-
-  // 1 to 4 distinct codes, all billable on dos; Z0000 first for a wellness visit; forced codes go second.
-  pick(kind: Kind, dos: string, codes: readonly string[], forced: readonly string[]): string[] {
-    const out: string[] = [];
-    const ok = (c: string): boolean => billableOn(this.t, c, dos) && !out.includes(c);
-    if (codes.includes("G0438") || codes.includes("G0439")) out.push("Z0000");
-    for (const c of codes) {
-      const z = PREV_DX[c];
-      if (z !== undefined && ok(z)) out.push(z);
-    }
-    const primary = this.primary(kind, codes);
-    if (primary !== undefined) out.push(primary.draw(ok));
-    for (let k = this.rng.int(0, kind === "PREV" ? 1 : 2); k > 0; k--) out.push(this.secondary(kind).draw(ok));
-    if (kind === "INJ" && !out.includes(EXT) && this.rng.chance(0.35) && ok(EXT)) out.splice(1, 0, EXT);
-    out.splice(Math.min(1, out.length), 0, ...forced.filter((f) => ok(f)));
-    return [...new Set(out)].slice(0, 4);
-  }
-
-  private primary(kind: Kind, codes: readonly string[]): Deck<string> | undefined {
-    if (kind === "INJ") return this.decks.inj;
-    if (kind === "DIAB") return this.decks.diab;
-    if (kind === "GEN") return this.decks.chronic;
-    if (kind !== "INF") return undefined;
-    if (codes.includes("J0696")) return this.decks.inj3;
-    return codes.includes("A4310") ? this.decks.urin : codes.includes("J3420") ? this.decks.b12 : this.decks.infx;
-  }
-
-  private secondary(kind: Kind): Deck<string> {
-    if (kind === "INF" || (kind === "GEN" && this.rng.chance(0.4))) return this.decks.infx;
-    return this.decks.chronic;
-  }
+function pool(primary: string, age: number): string[] {
+  if (isHeadOrPoisoning(primary) || ZERO_SECONDARY.includes(primary) || isEye(primary)) return [];
+  if (age < 12) return PEDIATRIC;
+  if (age < 18) return PEDIATRIC.concat(TEEN_MISC);
+  return (age >= 40 ? ADULT_CHRONIC.concat(OLDER_CHRONIC) : ADULT_CHRONIC).concat(TEEN_MISC);
 }
+
+// Up to three codes after the first, all billable on dos, no repeats, no two codes for one condition.
+export function secondaries(ctx: Ctx, primary: string, age: number, dos: string): string[] {
+  if (isInjury(primary)) return !isHeadOrPoisoning(primary) && ctx.rng.chance(0.35) ? [EXT] : [];
+  const out: string[] = [];
+  const want = COMPANIONS.includes(primary) ? ctx.rng.int(0, 1) : ctx.rng.int(0, 2);
+  const free = (c: string): boolean => c !== primary && !out.includes(c) && billableOn(ctx.t, c, dos)
+    && !NEVER_TOGETHER.some(([a, b]) => [primary, ...out].includes(a!) && c === b || [primary, ...out].includes(b!) && c === a);
+  for (let i = 0; i < want; i++) {
+    const open = pool(primary, age).filter(free);
+    if (open.length > 0) out.push(ctx.rng.pick(open));
+  }
+  return out;
+}
+
+// Every first diagnosis the scenario table can give, plus the external cause: each must turn up on a clean claim.
+export const curated = (t: Tables): string[] => [...new Set([...t.scenarios.flatMap((r) => r.dx), EXT])].sort();

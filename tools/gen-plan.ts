@@ -1,4 +1,4 @@
-// Generates the 11 fictional plan tables of DATA.md section 3 into data/plan/ (cell 1.3, law G-3).
+// Generates the 11 fictional plan tables and the scenario table of DATA.md section 3 into data/plan/ (cell 1.3, law G-3).
 // Build-side only; never ships to learners. Deterministic: no clock, no randomness.
 //   bun tools/gen-plan.ts            write data/plan/*
 //   bun tools/gen-plan.ts --check    fail if data/plan/* differs from the generator
@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fictionalNpi, memberId } from "./ids";
+import { SCENARIO_HEADER, scenarioRows } from "./scenarios";
 
 const BANNER = "# FICTIONAL. Quillfeather Health Plan is not a real plan. Not CMS, NCCI, MUE or X12 data.";
 const BASE_DATE = "2025-10-01";
@@ -66,22 +67,34 @@ function unitLimits(): string {
   return csv(["code", "limit", "adjudication_indicator", "rationale"], rows);
 }
 
+// Hand-set Level II fees (nonfacility, facility) in rough proportion to the service (data review R1, F-6). The ZZ codes
+// walk a 600-cent ladder in a fixed order, so no value repeats across unrelated codes.
+const HCPCS_FEES: Record<string, [number, number]> = {
+  G0008: [2300, 1500], G0009: [2600, 1700], G0438: [17900, 12100], G0439: [11800, 8000], G0101: [4400, 3100],
+  Q0091: [3700, 2600], J0696: [700, 500], J1100: [600, 400], J3420: [500, 350], J0120: [900, 650], J1815: [1900, 1300],
+  J2270: [800, 550], A4253: [3300, 2300], A4206: [300, 200], A4310: [2150, 1500], E0114: [3800, 2700], E0100: [2200, 1500],
+  E0105: [3400, 2400], L1830: [6900, 4800], Q0092: [7900, 5500], A4550: [4600, 3200], G0102: [3200, 2200],
+  G0103: [2100, 1400], G0121: [38500, 26500], V2020: [5900, 4100],
+};
+const MAX_CODES_PER_FEE = 3;
+
 function feeSchedule(): string {
-  const codes = [...HCPCS_FIXTURE, ...ZZ_ACTIVE.filter((c) => !NO_FEE.has(c))];
-  const rows: (string | number)[][] = [];
-  const changed: [string, number, number][] = [];
-  codes.forEach((c, i) => {
-    let nonfac = 2500 + ((i * 7919) % 19000);
-    nonfac -= nonfac % 100;
-    let fac = nonfac - Math.round((nonfac * 0.4) / 100) * 100;
-    if (c === "ZZ120") [nonfac, fac] = [18500, 11200];
-    rows.push([c, "nonfacility", BASE_DATE, nonfac], [c, "facility", BASE_DATE, fac]);
-    if (i % 4 === 1 && c !== "ZZ120") changed.push([c, nonfac, fac]);
+  const zz = ZZ_ACTIVE.filter((c) => !NO_FEE.has(c));
+  const pairs: [string, number, number][] = HCPCS_FIXTURE.map((c) => [c, ...HCPCS_FEES[c]!]);
+  zz.forEach((c, j) => {
+    const nonfac = c === "ZZ120" ? 18500 : 3000 + ((j * 7 + 3) % 30) * 600;
+    pairs.push([c, nonfac, c === "ZZ120" ? 11200 : Math.round((nonfac * 0.6) / 100) * 100]);
   });
-  for (const [c, nonfac, fac] of changed.slice(0, 15)) {
+  const rows: (string | number)[][] = [];
+  pairs.forEach(([c, nonfac, fac]) => rows.push([c, "nonfacility", BASE_DATE, nonfac], [c, "facility", BASE_DATE, fac]));
+  pairs.forEach(([c, nonfac, fac], i) => {
+    if (i % 4 !== 1 || c === "ZZ120" || rows.length >= 140) return;
     rows.push([c, "nonfacility", FEE_CHANGE_DATE, Math.floor((nonfac * 105) / 100)]);
     rows.push([c, "facility", FEE_CHANGE_DATE, Math.floor((fac * 105) / 100)]);
-  }
+  });
+  const codesByFee = new Map<number, Set<string>>();
+  for (const [c, , , cents] of rows) codesByFee.set(cents as number, (codesByFee.get(cents as number) ?? new Set()).add(c as string));
+  for (const [cents, codes] of codesByFee) if (codes.size > MAX_CODES_PER_FEE) throw new Error(`fee ${cents} is shared by ${[...codes]}`);
   return csv(["code", "rate_class", "effective_date", "fee_cents"], rows);
 }
 
@@ -130,6 +143,7 @@ function members(): string {
       coverage_end: i === 15 ? "2026-05-31" : null,
       date_of_death: i === 12 ? "2026-03-15" : null,
       deductible_met_cents: STANDARD_DEDUCTIBLE_MET.has(i) ? 100000 : [0, 10000, 25000, 50000, 0, 100000][i % 6]!,
+      sex: i % 2 === 0 ? "F" : "M", // data review R1 (F-2): the scenario table's sex column checks against this
     };
   });
   return jsonl(rows);
@@ -137,6 +151,12 @@ function members(): string {
 
 function providers(): string {
   return jsonl(Array.from({ length: 12 }, (_, i) => ({ npi: fictionalNpi(i + 1), network: i % 4 === 3 ? "out" : "in" })));
+}
+
+// data/plan/scenarios.csv (DATA.md section 9). Kept apart from buildPlan(), whose eleven files DATA.md section 3 fixes.
+export function buildScenarios(): Plan {
+  const zz = ZZ_ACTIVE.map((code, i) => ({ code, category: CATEGORY[i % 5]! })).filter((z) => !NO_FEE.has(z.code));
+  return { "scenarios.csv": csv(SCENARIO_HEADER, scenarioRows(zz)) };
 }
 
 export function buildPlan(): Plan {
@@ -166,7 +186,7 @@ export function buildPlan(): Plan {
 
 if (import.meta.main) {
   const dir = join(resolve(import.meta.dir, ".."), "data", "plan");
-  const plan = buildPlan();
+  const plan = { ...buildPlan(), ...buildScenarios() };
   if (process.argv.includes("--check")) {
     const bad = Object.entries(plan).filter(([name, text]) => {
       try { return readFileSync(join(dir, name), "utf8") !== text; } catch { return true; }

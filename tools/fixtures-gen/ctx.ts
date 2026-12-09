@@ -3,22 +3,37 @@
 import { ageAt, addDays } from "./dates";
 import type { Claim, Line } from "./model";
 import { Rng } from "./rng";
+import { Scenarios } from "./scenario";
 import { AUDIT, covered, feeFor, type Member, type Tables } from "./tables";
 
-export interface Ctx { rng: Rng; t: Tables; claims: Claim[]; used: Set<string> }
+// `uses` counts what the clean claims carry so far ("p:" procedure, "d:" first diagnosis, "o:" place of service), so a
+// draw can take the least used choice and every code, diagnosis and place turns up without a lucky seed.
+export interface Ctx { rng: Rng; t: Tables; sc: Scenarios; claims: Claim[]; used: Set<string>; uses: Map<string, number> }
 export interface MemberWish { minAge?: number; exactAge?: number; plan?: string }
 
-export const newCtx = (seed: number, t: Tables): Ctx => ({ rng: new Rng(seed), t, claims: [], used: new Set() });
+export const newCtx = (seed: number, t: Tables): Ctx =>
+  ({ rng: new Rng(seed), t, sc: new Scenarios(t.scenarios), claims: [], used: new Set(), uses: new Map() });
+
+// The least used of the items (ties broken by the seed); the items must be in a fixed order.
+export function leastUsed(ctx: Ctx, kind: "p" | "d" | "o", items: readonly string[]): string {
+  const n = (i: string): number => ctx.uses.get(`${kind}:${i}`) ?? 0;
+  const low = Math.min(...items.map(n));
+  return ctx.rng.pick(items.filter((i) => n(i) === low));
+}
+
+const bump = (ctx: Ctx, key: string): void => void ctx.uses.set(key, (ctx.uses.get(key) ?? 0) + 1);
+
+// A covered member free on dos for whom ok(age) holds; the slot is taken. Undefined when nobody fits.
+export function findMember(ctx: Ctx, dos: string, ok: (m: Member, age: number) => boolean): Member | undefined {
+  const m = ctx.rng.shuffle(ctx.t.members).find((x) => covered(x, dos) && !ctx.used.has(`${x.id}|${dos}`) && ok(x, ageAt(x.dob, dos)));
+  if (m !== undefined) ctx.used.add(`${m.id}|${dos}`);
+  return m;
+}
 
 export function pickMember(ctx: Ctx, dos: string, wish: MemberWish = {}): Member {
-  const ok = (m: Member): boolean => {
-    const age = ageAt(m.dob, dos);
-    return covered(m, dos) && !ctx.used.has(`${m.id}|${dos}`) && (wish.plan === undefined || m.plan === wish.plan)
-      && age >= (wish.minAge ?? 0) && (wish.exactAge === undefined || age === wish.exactAge);
-  };
-  const m = ctx.rng.shuffle(ctx.t.members).find(ok);
+  const m = findMember(ctx, dos, (x, age) => (wish.plan === undefined || x.plan === wish.plan)
+    && age >= (wish.minAge ?? 0) && (wish.exactAge === undefined || age === wish.exactAge));
   if (m === undefined) throw new Error(`no member for ${dos} ${JSON.stringify(wish)}`);
-  ctx.used.add(`${m.id}|${dos}`);
   return m;
 }
 
@@ -56,6 +71,10 @@ export function add(ctx: Ctx, d: Draft): Claim {
     rendering: d.rendering ?? d.billing, created: d.created ?? receivedDate(ctx, d.dos), dos: d.dos, dx: d.dx, lines: d.lines,
   };
   ctx.claims.push(claim);
+  if (d.label === "clean") {
+    bump(ctx, `d:${d.dx[0]}`);
+    for (const l of d.lines) { bump(ctx, `p:${l.code}`); bump(ctx, `o:${l.pos}`); }
+  }
   return claim;
 }
 

@@ -18,7 +18,8 @@ export const flat = (code: string, cents: number, pos = "11", units = 1): Line =
 
 export function edge(ctx: Ctx, label: string, tag: string, o: EdgeOpts): Claim {
   let member = o.member;
-  if (member === undefined) member = pickMember(ctx, o.dos, o.wish);
+  // Data review R1 (F-3, F-8): unless a case needs a particular age, the member is an adult, so I10 or M722 is not on a child.
+  if (member === undefined) member = pickMember(ctx, o.dos, o.wish ?? { minAge: 18 });
   else if (!useSlot(ctx, member, o.dos, false)) throw new Error(`${tag}: ${member.id} is not free on ${o.dos}`);
   const code = ctx.rng.pick(["ZZ111", "ZZ200", "ZZ210", "ZZ202"]);
   return add(ctx, {

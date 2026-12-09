@@ -1,7 +1,8 @@
 // Edge cases refused at intake (INT-1, INT-2, INT-3) and by coding (COD-2 to COD-5): 21 claims.
-import { addDays } from "./dates";
+import { addDays, ageAt } from "./dates";
 import type { Ctx } from "./ctx";
 import { dayIn } from "./deal";
+import { covered } from "./tables";
 import { anyDay, edge, flat, AFTER, BEFORE } from "./edge-base";
 import { fictionalCheckDigit, fictionalNpi, realNpiCheckDigit } from "../ids";
 
@@ -41,7 +42,10 @@ function coding(ctx: Ctx): void {
   dx("COD-4", ["W010XXA", "S52501A"], anyDay(ctx)); // external cause first
   dx("COD-4", ["E119", "I10", "E119"], anyDay(ctx)); // a repeated code
   for (const [code, age] of [["Z00129", 18], ["Z3800", 1], ["O0900", 65]] as const) {
-    edge(ctx, "COD-5", `cod5-${code}`, { dos: dayIn(ctx, "2026-06-15", "2026-12-05"), wish: { exactAge: age }, dx: [code] });
+    // A member of exactly that age is free on only some days: try days until one has one.
+    const dos = Array.from({ length: 40 }, () => dayIn(ctx, "2026-06-15", "2026-12-05"))
+      .find((d) => ctx.t.members.some((m) => covered(m, d) && ageAt(m.dob, d) === age && !ctx.used.has(`${m.id}|${d}`)));
+    edge(ctx, "COD-5", `cod5-${code}`, { dos: dos ?? "2026-06-15", wish: { exactAge: age }, dx: [code] });
   }
 }
 

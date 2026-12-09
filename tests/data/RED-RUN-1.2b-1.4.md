@@ -200,3 +200,23 @@ Notes for the data cell:
 2. The F-6 threshold of three: the review counted about ten values; the table holds thirteen on this count (every row, both rate classes, both dates).
 3. F-4 eye rule: H00 to H59 only. Ear codes (H60 to H95, e.g. H6690 on `000039`) do not count as an eye diagnosis.
 4. The scenario tests need `data/plan/scenarios.csv` first; they fail on existence until it is written, and the direct F-2 and F-3 to F-9 tests fail on the claims themselves.
+
+## GREEN run for data review R1 (cell 1.5 fix): ASK items
+
+17 of the 19 R1 tests are green. Two stay red because going green would bend the test or a law. A third test, outside R1, goes red because it asserts the old shape. No test file was edited (`git diff 81b5548` over `tests/data/*.py`, `tools/*.test.ts`, `acceptance/*.py`, `libs/contract-java/src/test` is empty).
+
+1. **ASK `test_f4_vision_frames_carry_an_eye_diagnosis` (red on purpose).** `EYE_DX = re.compile(r"H[0-5][0-9]")` is applied with `fullmatch` to
+   undotted codes, so it matches only three-character codes. Every vision claim now carries a real eye diagnosis (`H5213`, `H5203`,
+   `H524`; the scenario table allows nothing else with `V2020`), and the six claims fail only on the pattern. The only billable
+   three-character codes in H00 to H59 are `H22`, `H28`, `H32` and `H42`, which are "in diseases classified elsewhere" manifestation
+   codes and cannot be listed first. Fix is in the test: `H[0-5][0-9][0-9A-Z]*` (the reviewer's own words were "an eye diagnosis, H00 to H59").
+2. **ASK `test_f7_appeal_dates_run_claim_created_then_filed_then_decided` (red on purpose).** It asserts `created <= filed_date <=
+   decision_date`. APL-1 (ONTOLOGY.md, `appeal.01.json`) counts the 180 days from the decision date to the filing date, so
+   `decision_date <= filed_date` is the law, and the day-180 and day-181 appeals (`filed_date` 2027) can never satisfy
+   `filed_date <= decision_date`. The fixtures now follow the law and the reviewer's point: `created <= decision_date <= filed_date`
+   for all 12 appeals (a decision falls on 2026-11-10 or the day after the claim arrived, whichever is later). Fix is in the
+   test: assert `created <= decision_date <= filed_date`.
+3. **ASK `tools/gen-plan.test.ts` "members: ZZM ids, no names ..." (was green, now red).** Two assertions pre-date R1: the key list of
+   a member row is the seven old keys, and no key may match `/sex/`. R1's own F-2 test requires `sex` in `members.jsonl`, so both
+   cannot hold. Fix is in the test: append `"sex"` to the key list and drop `sex` from the forbidden-key pattern. The other 74
+   `tools/` tests pass. `scenarios.csv` is built by `buildScenarios()`, not `buildPlan()`, so the "exactly the eleven files" test stays green.

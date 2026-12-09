@@ -1,60 +1,55 @@
-// Deals procedure lines and places of service for the random clean claims. Decks guarantee that every one of the 55
-// fee-schedule codes and all eight places of service turn up (DATA.md 7.6, line 122).
-import type { Kind } from "./dx";
+// Builds the lines and diagnoses of one random clean claim from the scenario table (DATA.md section 9). The first line's
+// procedure is the least used so far, so all 55 fee-schedule codes turn up; every other choice is a row of the table.
 import { addDays } from "./dates";
-import { type Ctx, priced } from "./ctx";
+import { findMember, leastUsed, priced, type Ctx } from "./ctx";
+import { secondaries } from "./dx";
 import type { Line } from "./model";
-import { Deck } from "./rng";
-import { pairsWith } from "./tables";
+import type { Member } from "./tables";
+import { billableOn, pairsWith } from "./tables";
+import { ageAt } from "./dates";
 
-export const HCPCS_CLASS: Record<Exclude<Kind, "GEN">, string[]> = {
-  PREV: ["G0008", "G0009", "G0438", "G0439", "G0101", "Q0091", "G0102", "G0103", "G0121"],
-  DIAB: ["A4253", "A4206", "J1815"],
-  INJ: ["E0114", "E0100", "E0105", "L1830", "Q0092", "J2270", "A4550"],
-  INF: ["J0696", "J0120", "A4310", "J3420", "J1100", "V2020"],
-};
-export const MIN_AGE: Record<Kind, number> = { PREV: 45, DIAB: 18, INJ: 5, INF: 18, GEN: 0 };
-const POS_BY_KIND: Record<Kind, string[]> = {
-  PREV: ["11", "11", "11", "10", "02"], DIAB: ["12", "11"], INJ: ["11", "12", "22", "23", "21", "19"],
-  INF: ["11", "11", "21", "22", "23"], GEN: ["11", "12", "10", "02", "21", "22", "23", "19"],
-};
 const NEVER_TOGETHER = [["G0438", "G0439"]]; // an initial and a subsequent wellness visit on one day make no sense
 
-export class Dealer {
-  private byKind: Partial<Record<Kind, Deck<string>>> = {};
-  private pos: Record<Kind, Deck<string>>;
-  private zz: Deck<string>;
+export interface Content { member: Member; dx: string[]; lines: Line[] }
 
-  constructor(private readonly ctx: Ctx) {
-    const { rng, t } = ctx;
-    for (const k of Object.keys(HCPCS_CLASS) as (keyof typeof HCPCS_CLASS)[]) this.byKind[k] = new Deck(HCPCS_CLASS[k], rng);
-    this.zz = new Deck(t.feeCodes.filter((c) => c.startsWith("ZZ")), rng);
-    this.pos = Object.fromEntries((Object.keys(POS_BY_KIND) as Kind[]).map((k) => [k, new Deck(POS_BY_KIND[k], rng)])) as Record<Kind, Deck<string>>;
-  }
+// Most units a code may carry on one line: vaccines, screenings, equipment and the like are billed once.
+function maxUnits(code: string): number {
+  if (code.startsWith("ZZ") || code === "A4253" || code === "A4206") return 3;
+  return code.startsWith("J") ? 2 : 1;
+}
 
-  private units(code: string): number {
-    const u = this.ctx.rng.pick([1, 1, 1, 1, 2, 2, 3]);
-    const limit = this.ctx.t.limits.get(code)?.limit;
-    return limit === undefined ? u : Math.max(1, Math.min(u, limit));
-  }
+function fits(ctx: Ctx, code: string, have: readonly string[]): boolean {
+  const clash = NEVER_TOGETHER.some(([a, b]) => (code === a && have.includes(b!)) || (code === b && have.includes(a!)));
+  return !have.includes(code) && !clash && !pairsWith(ctx.t, code, have);
+}
 
-  // 1 to 3 distinct lines: no PTP pair on the claim, no code twice, units inside any limit.
-  lines(kind: Kind, dos: string): Line[] {
-    const n = this.ctx.rng.pick([1, 1, 1, 1, 2, 2, 2, 3]);
-    const codes: string[] = [];
-    for (let i = 0; i < n; i++) {
-      const own = this.byKind[kind as Exclude<Kind, "GEN">];
-      const roomy = kind !== "GEN" && HCPCS_CLASS[kind].some((c) => this.fits(c, codes));
-      const deck = own !== undefined && roomy && (i === 0 || this.ctx.rng.chance(0.4)) ? own : this.zz;
-      codes.push(deck.draw((c) => this.fits(c, codes)));
-    }
-    return codes.map((code) => priced(this.ctx, code, dos, this.pos[kind].draw(), this.units(code)));
-  }
+function unitsFor(ctx: Ctx, code: string): number {
+  const u = Math.min(ctx.rng.pick([1, 1, 1, 1, 2, 2, 3]), maxUnits(code));
+  const limit = ctx.t.limits.get(code)?.limit;
+  return limit === undefined ? u : Math.max(1, Math.min(u, limit));
+}
 
-  private fits(code: string, have: readonly string[]): boolean {
-    const clash = NEVER_TOGETHER.some(([a, b]) => (code === a && have.includes(b!)) || (code === b && have.includes(a!)));
-    return !have.includes(code) && !clash && !pairsWith(this.ctx.t, code, have);
+// Extra lines for the same diagnosis, member and place of service: only codes the table allows there.
+function extraCodes(ctx: Ctx, codes: string[], dx: string, m: Member, age: number, pos: string): string[] {
+  const out = [...codes];
+  for (let i = ctx.rng.pick([0, 0, 0, 0, 1, 1, 1, 2]); i > 0; i--) {
+    const open = ctx.sc.codes.filter((c) => fits(ctx, c, out) && ctx.sc.allows(c, dx, age, m.sex, pos));
+    if (open.length > 0) out.push(leastUsed(ctx, "p", open));
   }
+  return out;
+}
+
+// Content for the first procedure on a date of service, or undefined when no member fits (the caller tries another day).
+export function dealClaim(ctx: Ctx, first: string, dos: string, forcedDx?: string): Content | undefined {
+  const member = findMember(ctx, dos, (m, age) => ctx.sc.dxOptions(first, age, m.sex).some((d) => billableOn(ctx.t, d, dos) && (forcedDx === undefined || d === forcedDx)));
+  if (member === undefined) return undefined;
+  const age = ageAt(member.dob, dos);
+  const options = ctx.sc.dxOptions(first, age, member.sex).filter((d) => billableOn(ctx.t, d, dos) && (forcedDx === undefined || d === forcedDx));
+  const primary = leastUsed(ctx, "d", options);
+  const pos = leastUsed(ctx, "o", ctx.sc.posOptions(first, primary, age, member.sex));
+  const codes = extraCodes(ctx, [first], primary, member, age, pos);
+  const lines = codes.map((code) => priced(ctx, code, dos, pos, unitsFor(ctx, code)));
+  return { member, dx: [primary, ...secondaries(ctx, primary, age, dos)], lines };
 }
 
 export const dayIn = (ctx: Ctx, from: string, to: string): string => {

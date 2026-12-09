@@ -103,7 +103,7 @@ The plan name is checked against a web search in the adversarial review; if it c
 | `benefits.csv` | `plan_id, network, deductible_cents, coinsurance_bps` | 4 | `QF-STANDARD` in: 50000, 2000; out: 100000, 3500. `QF-PLUS` in: 25000, 1000; out: 50000, 3000. The 3500 row exists so that the G-2 half-cent witness (350 cents) occurs in real fixtures |
 | `reason_codes.csv` | `group, code, text, law` | 16 | groups `INTK`, `CODE`, `PLAN`, `MEMB` (ours, not X12's). `INTK-001` identifier, `INTK-002` duplicate, `INTK-003` amount or procedure; `CODE-010` not valid on date of service, `CODE-011` sequence, `CODE-012` age; `PLAN-110` bundled, `PLAN-111` modifier does not bypass, `PLAN-112` units over limit, `PLAN-129` timely filing, `PLAN-130` no price for place of service, `PLAN-131` not covered on date of service, `PLAN-145` above fee schedule, `PLAN-301` appeal out of time; `MEMB-201` deductible, `MEMB-202` coinsurance |
 | `appealable_laws.csv` | `law, appealable, evidence_field` | 6 | `ADJ-1` yes `proof_of_receipt_date`; `ADJ-4` yes `coverage_correction`; `EDT-2` no; `EDT-1` no; `EDT-3` yes `units_correction`; `ADJ-2` yes `pos_correction` |
-| `members.jsonl` | `member_id, dob, plan_id, coverage_start, coverage_end, date_of_death, deductible_met_cents` | 40 | no names, no addresses, no sex field (the sex edit ships off, COD-5). Ages on the fixture dates cover 0, 1, 9, 14, 15, 17, 18, 64, 65, 90; two 29 February birthdays; one date of death; one coverage end inside the fixture period; at least 2 `QF-STANDARD` members have `deductible_met_cents` 100000, so the 3500 bps rate is reached on small lines (§7.8) |
+| `members.jsonl` | `member_id, dob, plan_id, coverage_start, coverage_end, date_of_death, deductible_met_cents` | 40 | no names, no addresses; a `sex` field, `F` or `M`, was added by data review R1 (§9); the age and sex edits of COD-5 still ship off. Ages on the fixture dates cover 0, 1, 9, 14, 15, 17, 18, 64, 65, 90; two 29 February birthdays; one date of death; one coverage end inside the fixture period; at least 2 `QF-STANDARD` members have `deductible_met_cents` 100000, so the 3500 bps rate is reached on small lines (§7.8) |
 | `providers.jsonl` | `npi, network` | 12 | no names. Includes the audit pair `1900000028` and `1900000036` |
 
 ## 4. Fixture claims (`data/fixtures/claims.jsonl`)
@@ -360,3 +360,26 @@ Test changes: none (the docstring of `test_new_files_add_under_point_two_megabyt
 4. **INT-1's No example passes the real check.** ONTOLOGY.md INT-1 uses a value that is wrong under the fictional
    profile because it is real-valid. `spec/` does not ship, so G-3 passes today, but the wave 6 cell that writes
    `docs/laws/intake.md` must not copy it: use a value that fails both checks, and G-3 will catch a slip.
+
+## 9. Scenario table and member sex (data review R1, 2026-12-09)
+
+Review: `spec/DATA-REVIEW-R1.md` (F-1 to F-9). The clean claims were random draws, so a pap smear met a prostate exam and a
+diabetes code sat on an infant. Two things were added, both generated (`tools/gen-plan.ts`, checked by `--check`):
+
+- **`data/plan/scenarios.csv`** (27 scenarios, 96 rows). Columns: `scenario_id, procedure_code, dx_codes, min_age, max_age,
+  sex, pos_codes`; `dx_codes` and `pos_codes` are `|`-separated, `sex` is `F`, `M` or `any`, ages are whole years on the date of
+  service. Each row says: this procedure goes with one of these first diagnoses, for a member of this age and sex, at one of
+  these places of service (example: `flu-shot,G0008,Z23,1,120,any,11|12|19`). Codes are the 25 vendored HCPCS Level II codes, the
+  30 fictional `ZZ` codes (one story per fictional category) and ICD-10-CM codes billable in the release for the date. The same
+  scenario id repeats on the rows of its procedures, so a story with two procedures has two rows.
+- **`sex` in `data/plan/members.jsonl`**, `F` or `M`, last key of each row (20 and 20). It is what the table's `sex` column is
+  checked against. Nothing in the product reads it; it ships off like the COD-5 sex edit.
+
+Rule: a clean claim line is allowed only if one row matches its procedure, the claim's first diagnosis, the member's age and
+sex on the date of service, and the line's place of service. `tools/fixtures-gen/` reads the table, draws the first procedure
+by least use (so all 55 fee-schedule codes and every curated diagnosis still turn up), and refuses to write a claim that no row
+allows. Also changed in the same pass: the fee table (F-6, hand-set Level II fees, no value on more than three codes), the
+edge cases (an adult member unless the case needs an age; F-3, F-8), the appeals (a decision never predates its claim; F-7) and
+one built-in positive, `example-hip`, the 90-year-old right hip fracture that `contracts/examples/*` and
+`acceptance/fixtures/contract/*` are built from (F-1: every shared member, claim and appeal ID resolves in the fixtures).
+

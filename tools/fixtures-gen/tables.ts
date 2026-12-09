@@ -6,15 +6,17 @@ export const FY2027_START = "2026-10-01";
 export const AUDIT = ["1900000028", "1900000036"] as const;
 
 export interface Member {
-  id: string; dob: string; plan: string; start: string; end: string | null; death: string | null; met: number;
+  id: string; dob: string; sex: "F" | "M"; plan: string; start: string; end: string | null; death: string | null; met: number;
 }
+// One row of data/plan/scenarios.csv (DATA.md section 9): a procedure, the diagnoses it goes with, who and where.
+export interface ScenarioRow { id: string; code: string; dx: string[]; min: number; max: number; sex: "F" | "M" | "any"; pos: string[] }
 export interface Provider { npi: string; network: string }
 export interface Ptp { c1: string; c2: string; eff: string; del: string; ind: string }
 export interface Fee { code: string; cls: string; eff: string; cents: number }
 export interface Tables {
   fees: Fee[]; ptp: Ptp[]; limits: Map<string, { limit: number; ind: string }>; posClass: Map<string, string>;
   members: Member[]; providers: Provider[]; bypass: Set<string>; col2: Set<string>;
-  billable: [Set<string>, Set<string>]; ageEdits: Map<string, string>; feeCodes: string[];
+  billable: [Set<string>, Set<string>]; ageEdits: Map<string, string>; feeCodes: string[]; scenarios: ScenarioRow[];
 }
 
 const lines = (path: string): string[] => readFileSync(path, "utf8").split("\n").filter((l) => l !== "" && !l.startsWith("#"));
@@ -42,7 +44,7 @@ export function loadTables(root: string): Tables {
     limits: new Map(csv(root, "unit_limits.csv").map((r) => [r.code!, { limit: Number(r.limit), ind: r.adjudication_indicator! }])),
     posClass: new Map(csv(root, "pos_rate_class.csv").map((r) => [r.pos!, r.rate_class!])),
     members: jsonl(root, "members.jsonl").map((m) => ({
-      id: String(m.member_id), dob: String(m.dob), plan: String(m.plan_id), start: String(m.coverage_start),
+      id: String(m.member_id), dob: String(m.dob), sex: m.sex === "F" ? "F" as const : "M" as const, plan: String(m.plan_id), start: String(m.coverage_start),
       end: m.coverage_end === null ? null : String(m.coverage_end), death: m.date_of_death === null ? null : String(m.date_of_death),
       met: Number(m.deductible_met_cents),
     })),
@@ -52,6 +54,10 @@ export function loadTables(root: string): Tables {
     billable: [billableSet(root, "fy2026.tsv"), billableSet(root, "fy2027.tsv")],
     ageEdits: new Map(ageRows.map((r) => [r[1]!, r[0]!])),
     feeCodes: [...new Set(fees.map((f) => f.code))],
+    scenarios: csv(root, "scenarios.csv").map((r) => ({
+      id: r.scenario_id!, code: r.procedure_code!, dx: r.dx_codes!.split("|"), min: Number(r.min_age), max: Number(r.max_age),
+      sex: r.sex as ScenarioRow["sex"], pos: r.pos_codes!.split("|"),
+    })),
   };
 }
 

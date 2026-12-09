@@ -5,7 +5,8 @@ import { appealId } from "../ids";
 import type { Claim } from "./model";
 
 type Evidence = Record<string, string | number>;
-const DECIDED = "2026-11-10";
+const DECIDED = "2026-11-10"; // the usual decision date; a claim received later is decided the day after it arrived
+const AS_OF = "2026-12-09";
 
 interface Spec { tag: string; line: number; filed: number; evidence: (c: Claim) => Evidence; }
 
@@ -24,13 +25,19 @@ const SPECS: Spec[] = [
   { tag: "edt3-zz310-c", line: 1, filed: 181, evidence: () => ({ units_correction: 6 }) }, // day 181: dismissed (APL-1)
 ];
 
+// APL-1 counts from the decision date, so a decision never predates the claim it decides (data review R1, F-7).
+const decidedOn = (c: Claim): string => {
+  const day = addDays(c.created, 1);
+  return day > AS_OF ? AS_OF : day > DECIDED ? day : DECIDED;
+};
+
 export function buildAppeals(byTag: Map<string, { id: string; claim: Claim }>): object[] {
   const rows = SPECS.map((s, i) => {
     const hit = byTag.get(s.tag);
     if (hit === undefined) throw new Error(`appeals: no claim tagged ${s.tag}`);
     return {
-      schema_version: "1.0", appeal_id: appealId(2027, i + 1), claim_id: hit.id, line: s.line, decision_date: DECIDED,
-      filed_date: addDays(DECIDED, s.filed), evidence: s.evidence(hit.claim),
+      schema_version: "1.0", appeal_id: appealId(2027, i + 1), claim_id: hit.id, line: s.line, decision_date: decidedOn(hit.claim),
+      filed_date: addDays(decidedOn(hit.claim), s.filed), evidence: s.evidence(hit.claim),
     };
   });
   return [...rows, rows[0]!]; // APL-3: the same appeal submitted twice
