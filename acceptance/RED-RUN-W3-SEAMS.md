@@ -61,3 +61,22 @@ The stand-ins are not Python or Java output; the real goldens come from the gree
 
 - Build step 3.2 must commit `data/expected/coded.jsonl`; step 3.4 must commit `data/expected/adjudicated.jsonl` and
   `readjudicated.jsonl`. Until then the two golden-reading tests stay red at the file assertion.
+
+## W3-3 update (ruling in spec/WAVE3-RULINGS.md, W3-3)
+
+- **S-2 DOS case added:** `S2CodingToEditsTest.editsDatesByLineDosNotReleaseId`. Input: a coded claim built with
+  `EditsSeam.codedClaim`, `coding.release_id` `icd10cm-fy2026`, four lines on DOS 2026-07-01: ZZ120, ZZ121, ZZ130, ZZ131.
+  Expected from the law and rows: line 1 pass; line 2 deny `EDT-1`/`PLAN-110` (ZZ120/ZZ121 active, `ptp_pairs.csv` line 3);
+  lines 3 and 4 pass (ZZ130/ZZ131 deleted 2026-06-30, `ptp_pairs.csv` line 4).
+  Current code: green. Command:
+  `./mvnw -o -B -pl parts/edits -am test -Dtest='S2CodingToEditsTest#editsDatesByLineDosNotReleaseId' -Dsurefire.failIfNoSpecifiedTests=false`
+  Plant P5 (reverted, sha256 `c47fba47...ad7df` before and after): in `EditsCli.edit()`, lines are re-dated to `2025-10-01`
+  when `coding.release_id` is `icd10cm-fy2026`. Red: `line 4 status ==> expected: <pass> but was: <deny>`, because the
+  deleted pair ZZ130/ZZ131 is judged active on the release date instead of the line DOS.
+- **Java S-2 class now:** `./mvnw -o -B -pl parts/edits -am test -Dtest=S2CodingToEditsTest` gives 2 run, 1 failed
+  (the golden test, red on the missing `data/expected/coded.jsonl`), 1 passed (the DOS test).
+- **S-4 source note:** `readjudicated.jsonl` is the adjudicator's output for the corrected appeal claims built from
+  `data/fixtures/appeals.jsonl` (W3-3 ruling 2). Recorded in the `test_seams.py` docstring and at the S-4 test. The checks
+  are unchanged: no-loss and denial classification on both files, non-empty and holds a denial. The Python run is unchanged:
+  1 passed (S-1), 1 failed (S-4, missing `data/expected/adjudicated.jsonl`).
+- **Rulings 3 and 4:** no change needed.

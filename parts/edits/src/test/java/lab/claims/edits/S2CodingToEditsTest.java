@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -47,5 +48,26 @@ class S2CodingToEditsTest {
             assertEquals(coded.path("coding"), edited.path("coding"),
                     claimId + ": S-2 No: edits must not rewrite the coding section written by coding");
         }
+    }
+
+    /**
+     * S-2 Yes (ONTOLOGY.md S-2): a claim coded under FY2026 with DOS 2026-07-01 is edited with the pairs active on
+     * 2026-07-01. ZZ120/ZZ121 is effective 2025-10-01 with no deletion (data/plan/ptp_pairs.csv line 3), so it is active
+     * and ZZ121 is denied under EDT-1 with PLAN-110 (reason_codes.csv line 9). ZZ130/ZZ131 was deleted 2026-06-30
+     * (ptp_pairs.csv line 4), so it is not active on 2026-07-01 and ZZ131 passes. The release is icd10cm-fy2026
+     * (data/icd10cm/releases.json) and must not change either result. Red on a plant that dates lines by the release.
+     */
+    @Test
+    void editsDatesByLineDosNotReleaseId() throws IOException {
+        ObjectNode coded = (ObjectNode) JSON.readTree(EditsSeam.codedClaim("CLM-2026-000201",
+                EditsSeam.line("2026-07-01", "ZZ120", 1), EditsSeam.line("2026-07-01", "ZZ121", 1),
+                EditsSeam.line("2026-07-01", "ZZ130", 1), EditsSeam.line("2026-07-01", "ZZ131", 1)));
+        ((ObjectNode) coded.path("coding")).put("release_id", "icd10cm-fy2026");
+
+        JsonNode edited = EditsSeam.edit(coded.toString());
+        EditsSeam.assertPass(edited, 1);
+        EditsSeam.assertDeny(edited, 2, "EDT-1", "PLAN-110");
+        EditsSeam.assertPass(edited, 3);
+        EditsSeam.assertPass(edited, 4);
     }
 }
