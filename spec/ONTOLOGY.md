@@ -98,7 +98,7 @@ April 2026 release, measured) and FY2027 (from 2026-10-01). Fictional plan: Quil
 - **Why**: CMS withdraws edits and reprocesses the affected claims [S40]; reprocessing is only safe when it is repeatable.
 - **Yes**: `./lab run pipeline` twice gives the same SHA-256 for every output file.
 - **No**: a stage that iterates a hash set and so emits findings in a different order on the second run.
-- **Test**: `py: acceptance/test_global.py::test_g5_two_runs_are_byte_identical`.
+- **Test**: `py: acceptance/test_global.py::test_g5_two_runs_are_byte_identical`; `java: G5TwoRunTest.twoRunsAreByteIdenticalInInputOrder` (adjudication).
 - **Owner**: all parts.
 
 ### G-6 Every refusal names its law, and nothing is dropped

@@ -402,12 +402,13 @@ def test_g6_conservation_and_law_on_every_refusal(default_run: Run) -> None:
                 assert adjustment["law"] in LAW_IDS and adjustment["reason"] in reasons, (
                     f"G-6: adjustment on {record['claim_id']} lacks a law or a reason code"
                 )
-    # The law text also requires a reason code on each audit finding. audited-claim.schema.json has no such field,
-    # so this checks the law only; the gap is ASK 4 in RED-RUN-W3-PIPELINE.md.
+    # A finding carries the law of the rule it flags (e.g. EDT-2 for a bypass). The law text also requires a reason
+    # code on each finding, but audited-claim.schema.json has no such field, so only the law is checked here; the
+    # gap is ASK 4 in RED-RUN-W3-PIPELINE.md.
     for record in _parse(default_run.audited, "audit"):
         for finding in record["audit"]["findings"]:
-            assert re.fullmatch(r"AUD-[0-9]", finding["law"]), (
-                f"G-6: finding on {record['claim_id']} names law {finding['law']!r}"
+            assert finding["law"] in LAW_IDS, (
+                f"G-6: finding on {record['claim_id']} names law {finding['law']!r}, which is not a refusing law"
             )
 
 

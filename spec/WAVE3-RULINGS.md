@@ -34,3 +34,15 @@ written for the run.
    P-3) cover edits feeding adjudication for real.
 4. **Non-empty guard: confirmed.** A golden-reading test also asserts its golden is non-empty and, for S-4, holds at
    least one denial, so it cannot pass on nothing (constitution G3: a check must be able to fail).
+
+## W3-4 Global-law ASKs (`acceptance/RED-RUN-W3-GLOBAL.md`)
+
+1. **Java forced clock**: no `Clock` seam and no `faketime`. G-1 forbids reading the clock at all, so the Java check is
+   a source scan of `src/main` for clock reads plus the date-anchored behaviour check. A seam would add a concept
+   learners do not need.
+2. **Python forced clock**: the `RUNNER` shim is accepted; no new dependency.
+3. **G-5 Java name**: added to the G-5 Test field in `ONTOLOGY.md`.
+4. **G-4 Java scope**: `EditsCli` also gets a canary test (it writes to stderr too); same pattern, edits module.
+5. **Witness claim**: `CLM-2026-000001` stands in for the G-1 Yes example; the M722 boundary itself is covered by
+   `acceptance/test_coding.py`. No fixture row added (it would move every golden count).
+6. **Commit**: the WIP snapshot that swept the files in stays; this ruling commit is the record.
