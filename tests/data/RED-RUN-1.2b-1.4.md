@@ -160,3 +160,43 @@ Green revision base: `44891f9`. Nothing committed. The generator writes `data/fi
    appeals 2,258), so the total is 13,136,462 and the test is red. The claims are already canonical (sorted keys, no
    spaces) and the FHIR shape is fixed by `claim-input.schema.json`, so the bytes cannot shrink. Owner to raise the
    cap (13,500,000 leaves room) or to say what to cut; not changed here (it is a test).
+
+## Data review R1 (`spec/DATA-REVIEW-R1.md`, findings F-1 to F-9)
+
+File: `tests/data/test_data_review_r1.py`. Reads committed data only; nothing else edited, nothing committed.
+`spec/MUTATIONS.md` was not read.
+
+| Command | Collected | Passed | Failed | Skipped |
+|---|---:|---:|---:|---:|
+| `uv run pytest tests/data/test_data_review_r1.py -q` | 19 | 0 | 19 | 0 |
+| `uv run mypy --strict tests/data/test_data_review_r1.py` | clean ("no issues found in 1 source file") | | | |
+| `uv run ruff check tests/data/test_data_review_r1.py` | clean | | | |
+
+Failure line per test, in file order (each an `AssertionError` on a data assertion or a `Path.exists` check):
+
+- `test_f1_example_members_exist_and_keep_one_dob_everywhere` (F-1): `F-1 member mismatch`: `ZZM000000042` is 1961-03-04 in the examples, 2007-12-20 in members.jsonl
+- `test_f1_example_claims_match_the_fixture_claim_with_the_same_id` (F-1): `F-1 claim mismatch`: `CLM-2026-000131` and `000188` differ in diagnoses, lines and NPIs from the fixtures
+- `test_f1_every_claim_reference_in_examples_and_appeals_resolves` (F-1): `F-1 dangling reference`: `CLM-2026-000245` is cited by `appeal.01.json` and `appeal-decision.01.json`, not in claims.jsonl
+- `test_f1_reject_examples_name_the_law_the_fixture_label_gives` (F-1): `reject.01/02` reject `000207` and `000211`, which labels.jsonl calls clean
+- `test_f2_scenario_table_exists_with_the_required_header` (F-2): `data/plan/scenarios.csv does not exist yet`
+- `test_f2_every_member_carries_a_sex_for_the_scenario_sex_column` (F-2): `40 of 40 members have no F or M sex in members.jsonl`
+- `test_f2_every_clean_line_is_allowed_by_one_scenario_row` (F-2): `data/plan/scenarios.csv does not exist yet`
+- `test_f2_sex_specific_services_never_share_a_claim_by_scenario_sex` (F-2): `data/plan/scenarios.csv does not exist yet`
+- `test_f2_female_and_male_screening_never_share_a_claim_on_today_data` (F-2): `000143` and `000177` carry female and male screening
+- `test_f3_members_under_12_carry_no_adult_chronic_diagnosis` (F-3): `000003`, `000005`, `000233` carry E11x, J44x, G89x under 12
+- `test_f4_vision_frames_carry_an_eye_diagnosis` (F-4): eight clean V2020 claims have no H00 to H59 diagnosis
+- `test_f4_poisoning_and_head_injury_take_no_mobility_or_surgical_supply` (F-4): clean claims with T36 to T65 or S06/S09 carry E0100, E0105, E0114, L1830, A4550 or J2270
+- `test_f5_vaccine_administration_is_not_billed_at_telehealth_pos` (F-5): G0008 or G0009 at POS 02 or 10 (for example `000030`)
+- `test_f5_screening_and_collection_are_not_billed_at_pos_02` (F-5): G0121, G0102, G0103 or Q0091 at POS 02 (for example `000042`)
+- `test_f5_frames_and_dme_are_not_billed_in_hospital_pos` (F-5): V2020 or DME at POS 21 to 23 (for example `000039`)
+- `test_f6_no_fee_value_is_shared_by_more_than_three_codes` (F-6): 13 fee values shared by more than three codes (for example 2500 on A4310, G0008, J2270, V2020, ZZ110, ZZ130, ZZ142, ZZ301)
+- `test_f7_appeal_dates_run_claim_created_then_filed_then_decided` (F-7): every decision_date precedes filed_date; `APL-2027-0009` is filed before claim `000196` was created
+- `test_f8_plantar_fibromatosis_is_not_billed_for_an_infant` (F-8): `000139` carries M722 for member `ZZM000000001`, age 0
+- `test_f9_medicare_wellness_codes_only_at_65_and_over` (F-9): six clean claims bill G0438 or G0439 at ages 45 to 62
+
+Notes for the data cell:
+
+1. `members.jsonl` has no sex field. F-2's sex rule has nothing to check until members carry one; the sex test is red for that reason, not for a data row.
+2. The F-6 threshold of three: the review counted about ten values; the table holds thirteen on this count (every row, both rate classes, both dates).
+3. F-4 eye rule: H00 to H59 only. Ear codes (H60 to H95, e.g. H6690 on `000039`) do not count as an eye diagnosis.
+4. The scenario tests need `data/plan/scenarios.csv` first; they fail on existence until it is written, and the direct F-2 and F-3 to F-9 tests fail on the claims themselves.
