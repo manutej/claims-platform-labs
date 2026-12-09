@@ -214,13 +214,14 @@ def test_int1_check_digit_is_enforced(tmp_path: Path) -> None:
 def test_int2_duplicate_key_includes_modifier_and_provider(tmp_path: Path) -> None:
     base = [_line(1, "ZZ120", modifier="RT")]
     claims = [
-        # A: the first claim, accepted.
+        # C: identical to A in every key field. Fed first, so the duplicate pair arrives in reverse claim-ID order.
+        # INT-2 No: "rejected with INT-2".
+        _claim("CLM-2026-000143", lines=[_line(1, "ZZ120", modifier="RT")]),
+        # A: the lower claim ID of the duplicate pair; fed second.
         _claim("CLM-2026-000141", lines=base),
         # B: same member, provider and day; modifier LT. INT-2 Yes: "ZZ120 with modifier RT and ZZ120 with LT ...
         # both accepted".
         _claim("CLM-2026-000142", lines=[_line(1, "ZZ120", modifier="LT")]),
-        # C: identical to A in every key field. INT-2 No: "rejected with INT-2".
-        _claim("CLM-2026-000143", lines=[_line(1, "ZZ120", modifier="RT")]),
         # D: identical to A except the rendering NPI. The key includes the rendering NPI (INT-2 Law), so accepted.
         # 1900000036 is a DATA.md §5 worked value that passes the fictional check.
         _claim("CLM-2026-000144", rendering="1900000036", lines=[_line(1, "ZZ120", modifier="RT")]),
@@ -229,8 +230,13 @@ def test_int2_duplicate_key_includes_modifier_and_provider(tmp_path: Path) -> No
     ]
     run = _run(tmp_path, claims)
 
+    # W3-1 (spec/WAVE3-RULINGS.md): "INT-2 keeps the claim with the lowest claim ID among duplicates; the others are
+    # rejected. The result no longer depends on input order". Expected value changed: 141 is the lower ID and is
+    # kept even though 143 was fed first. Red on the current first-in-input-order code.
     _assert_accepted(run, "CLM-2026-000141")
     _assert_accepted(run, "CLM-2026-000142")
+    # W3-1 (spec/WAVE3-RULINGS.md): the higher ID of the duplicate pair is rejected with INT-2, whatever the input
+    # order. Expected value changed by ruling: 143 is refused because its ID is higher than 141's.
     _assert_refused(run, "CLM-2026-000143", "INT-2", REASON_INT2)
     _assert_accepted(run, "CLM-2026-000144")
     _assert_accepted(run, "CLM-2026-000145")

@@ -138,3 +138,48 @@ Lines changed (only `parts/intake/src/claims_intake`, +8 -3):
 - `dedupe.py`: `is_duplicate` returns `bool(claim["lines"]) and all(...)`, removing the `all([])` INT-2 cause.
 
 Test, contract, data and spec files are unchanged by this lane (`git diff HEAD` on them is empty).
+
+## Wave 3: W3-1 (INT-2 keeps the lowest claim ID)
+
+Revision: `7c12020` plus an uncommitted change to `acceptance/test_intake.py` (the INT-2 test only). No product code, no
+data, nothing committed. Ruling: `spec/WAVE3-RULINGS.md` W3-1 ("INT-2 keeps the claim with the lowest claim ID among
+duplicates; the others are rejected").
+
+Change: the INT-2 test feeds `CLM-2026-000143` before `CLM-2026-000141` (reverse claim-ID order). Expected values for
+141 (accepted) and 143 (refused with INT-2) carry a W3-1 comment. Nothing else in the test changed.
+
+### Commands and counts
+
+| Command | Collected | Passed | Failed | Skipped |
+|---|---:|---:|---:|---:|
+| `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_intake.py parts/intake -q -rfE` | 8 | 7 | 1 | 0 |
+| `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_global.py -q` (G-3) | 3 | 3 | 0 | 0 |
+| `UV_OFFLINE=1 uv run --frozen ruff check acceptance/test_intake.py` | clean | | | |
+
+### Red reason
+
+`acceptance/test_intake.py::test_int2_duplicate_key_includes_modifier_and_provider` fails at line 236, on
+`_assert_accepted(run, "CLM-2026-000141")`: `CLM-2026-000141 was not accepted; rejected {'law': 'INT-2', 'reason':
+'INTK-002', ...}`. The current code (`parts/intake/src/claims_intake/dedupe.py`, `cli.py`) keeps the first claim in
+input order, so `CLM-2026-000143` is accepted and the lower ID is refused. This is an assertion failure on the W3-1
+rule, not an import or collection error. The other INT-1 and INT-3 tests in the file, and the CLI smoke test, pass.
+
+### Golden and fixture check (read only, not changed)
+
+Method: ran `.venv/bin/claims-intake --profile fictional --reference data` on `data/fixtures/claims.jsonl` (ascending
+ID order) and on the same file reversed. Both runs: 227 accepted, 9 rejected. The duplicate pairs are `CLM-2026-000037`
+and `000039`, and `CLM-2026-000051` and `000055`; both pairs match on member, rendering NPI and every line field.
+
+- `data/fixtures/labels.jsonl:39` (`CLM-2026-000039`, `INT-2`): value unchanged under W3-1 (the higher ID is rejected).
+  It depends on input order today: the reversed run rejects `000037` instead.
+- `data/fixtures/labels.jsonl:55` (`CLM-2026-000055`, `INT-2`): value unchanged under W3-1. Same order dependence: the
+  reversed run rejects `000051` instead.
+- `parts/intake/tests/test_cli_smoke.py:31-36` (227 out, 9 rejects, 236 in): unchanged under W3-1. The counts do not
+  depend on which duplicate is kept.
+- `contracts/examples/reject.01.json` and `reject.02.json`: no INT-2 record. Unchanged.
+- `data/expected/`: does not exist in this revision. Nothing to check.
+- `data/plan/reason_codes.csv:4` and its generator `tools/gen-plan.ts:103`: the text "Duplicate of an earlier claim"
+  depends on input order and is no longer accurate under W3-1. A wording change is needed, and the owner should decide
+  it. Value unchanged (`INTK-002`).
+- Not checked: `tools/fixtures-gen/edge-intake.ts:17-21` and `tools/gen-fixtures.test.ts:524`. They build the INT-2
+  copies; I did not confirm which ID the copy gets.
