@@ -1,0 +1,254 @@
+diff --git a/parts/intake/pyproject.toml b/parts/intake/pyproject.toml
+index aec180a..885560e 100644
+--- a/parts/intake/pyproject.toml
++++ b/parts/intake/pyproject.toml
+@@ -13,3 +13,10 @@ claims-contract = { workspace = true }
+ 
+ [project.scripts]
+ claims-intake = "claims_intake.cli:main"
++
++[tool.ruff]
++line-length = 120
++
++[tool.mypy]
++python_version = "3.12"
++ignore_missing_imports = true
+diff --git a/parts/intake/setup.cfg b/parts/intake/setup.cfg
+new file mode 100644
+index 0000000..b796aa7
+--- /dev/null
++++ b/parts/intake/setup.cfg
+@@ -0,0 +1,4 @@
++[flake8]
++max-line-length = 120
++exclude = .venv,build
++ignore = E203,W503
+diff --git a/parts/intake/src/claims_intake/cli.py b/parts/intake/src/claims_intake/cli.py
+index 3d4eb31..862807d 100644
+--- a/parts/intake/src/claims_intake/cli.py
++++ b/parts/intake/src/claims_intake/cli.py
+@@ -2,11 +2,12 @@
+ 
+ from __future__ import annotations
+ 
++import sys
+ import argparse
+ import json
+-import sys
++import os
++from typing import Any, Optional
+ from pathlib import Path
+-from typing import Any
+ 
+ from claims_contract.canonical import dumps
+ from claims_contract.models import Claim
+@@ -17,7 +18,7 @@ from claims_intake import dedupe, log, npi, parse, procedure
+ REASONS = {"INT-1": "INTK-001", "INT-2": "INTK-002", "INT-3": "INTK-003"}
+ 
+ 
+-def refusing_law(claim: dict[str, Any], profile: str, table: procedure.Windows, seen: set[dedupe.Key]) -> str | None:
++def refusing_law(claim, profile, table, seen) -> Optional[str]:
+     """G-6 and R-35: the first law that refuses the claim, in law-number order, or None."""
+     if not (npi.check_npi(claim["billing_npi"], profile) and npi.check_npi(claim["rendering_npi"], profile)):
+         return "INT-1"
+@@ -29,18 +30,18 @@ def refusing_law(claim: dict[str, Any], profile: str, table: procedure.Windows,
+     return None
+ 
+ 
+-def reject_record(claim_id: str, law: str) -> str:
++def reject_record(claim_id: str, law) -> str:
+     """G-6: a reject names its stage, its law and one reason code."""
+     reject = Reject(schema_version="1.0", claim_id=claim_id, stage="intake", law=law, reason=REASONS[law])
+     return dumps(reject.model_dump(mode="json"))
+ 
+ 
+-def run(lines: list[str], profile: str, table: procedure.Windows, rejects: Any) -> int:
++def run(lines, profile, table, rejects):
+     """Process the whole input of one run (G-5, W3-1). Returns the exit code: 0, or 1 naming the bad input line number.
+ 
+     Decisions are made in claim-ID order (the lowest ID of a duplicate set is kept, whatever the input order); output
+     and rejects are then written in input order (G-5)."""
+-    claims: list[dict[str, Any]] = []
++    claims = []
+     for number, text in enumerate(lines, start=1):
+         if not text.strip():
+             continue
+@@ -49,8 +50,8 @@ def run(lines: list[str], profile: str, table: procedure.Windows, rejects: Any)
+         except (ValueError, KeyError, IndexError, TypeError):
+             print(f"intake: input line {number} is not a claim-input record", file=sys.stderr)
+             return 1
+-    seen: set[dedupe.Key] = set()
+-    verdict: dict[int, str | None] = {}
++    seen = set()
++    verdict = {}
+     for index in sorted(range(len(claims)), key=lambda i: (claims[i]["claim_id"], i)):
+         verdict[index] = refusing_law(claims[index], profile, table, seen)
+         if verdict[index] is None:
+@@ -65,7 +66,7 @@ def run(lines: list[str], profile: str, table: procedure.Windows, rejects: Any)
+     return 0
+ 
+ 
+-def main(argv: list[str] | None = None) -> int:
++def main(argv=None):
+     """Console script `claims-intake` (R-7)."""
+     parser = argparse.ArgumentParser(prog="claims-intake", description="Validate claim input (INT-1, INT-2, INT-3).")
+     parser.add_argument("--profile", choices=sorted(npi.PROFILE_CONSTANTS), default="fictional")
+diff --git a/parts/intake/src/claims_intake/dedupe.py b/parts/intake/src/claims_intake/dedupe.py
+index aed3831..7e62790 100644
+--- a/parts/intake/src/claims_intake/dedupe.py
++++ b/parts/intake/src/claims_intake/dedupe.py
+@@ -2,12 +2,12 @@
+ 
+ from __future__ import annotations
+ 
+-from typing import Any
++from typing import Any, Set, Tuple
+ 
+-Key = tuple[Any, ...]
++Key = Tuple[Any, ...]
+ 
+ 
+-def duplicate_key(claim: dict[str, Any], line: dict[str, Any]) -> Key:
++def duplicate_key(claim, line):
+     """INT-2: (member ID, rendering NPI, DOS, procedure, sorted modifiers, units, billed cents); not billing NPI."""
+     return (
+         claim["member"]["member_id"],
+@@ -20,11 +20,11 @@ def duplicate_key(claim: dict[str, Any], line: dict[str, Any]) -> Key:
+     )
+ 
+ 
+-def is_duplicate(claim: dict[str, Any], seen: set[Key]) -> bool:
++def is_duplicate(claim, seen: Set[Key]):
+     """INT-2: refused only when every line matches a line of a claim already accepted in this run."""
+     return bool(claim["lines"]) and all(duplicate_key(claim, line) in seen for line in claim["lines"])
+ 
+ 
+-def remember(claim: dict[str, Any], seen: set[Key]) -> None:
++def remember(claim, seen):
+     """INT-2: record the line keys of an accepted claim."""
+     seen.update(duplicate_key(claim, line) for line in claim["lines"])
+diff --git a/parts/intake/src/claims_intake/log.py b/parts/intake/src/claims_intake/log.py
+index 85ddc7f..ab1acd8 100644
+--- a/parts/intake/src/claims_intake/log.py
++++ b/parts/intake/src/claims_intake/log.py
+@@ -5,6 +5,6 @@ from __future__ import annotations
+ import sys
+ 
+ 
+-def warn_reject(claim_id: str, law: str) -> None:
++def warn_reject(claim_id, law):
+     """G-4: WARN intake reject claim_id=... law=... on stderr."""
+     print(f"WARN intake reject claim_id={claim_id} law={law}", file=sys.stderr)
+diff --git a/parts/intake/src/claims_intake/npi.py b/parts/intake/src/claims_intake/npi.py
+index cd0898c..75ea4ce 100644
+--- a/parts/intake/src/claims_intake/npi.py
++++ b/parts/intake/src/claims_intake/npi.py
+@@ -5,7 +5,7 @@ from __future__ import annotations
+ PROFILE_CONSTANTS = {"production": 24, "fictional": 27}  # DATA.md section 5
+ 
+ 
+-def check_digit(stem: str, constant: int) -> int:
++def check_digit(stem, constant):
+     """INT-1: Luhn over the nine-digit stem (doubling from its rightmost digit) plus the profile constant."""
+     total = 0
+     for index, char in enumerate(reversed(stem)):
+@@ -18,8 +18,11 @@ def check_digit(stem: str, constant: int) -> int:
+     return (10 - (total + constant) % 10) % 10
+ 
+ 
+-def check_npi(npi: str, profile: str) -> bool:
++def check_npi(npi, profile):
+     """INT-1: ten digits, starts with 1 or 2, and the tenth digit equals the check digit for the profile."""
+     if len(npi) != 10 or not npi.isascii() or not npi.isdigit() or npi[0] not in "12":
+         return False
+-    return int(npi[9]) == check_digit(npi[:9], PROFILE_CONSTANTS[profile])
++    if int(npi[9]) == check_digit(npi[:9], PROFILE_CONSTANTS[profile]) :
++        return True
++    else:
++        return False
+diff --git a/parts/intake/src/claims_intake/parse.py b/parts/intake/src/claims_intake/parse.py
+index 5b10326..8506ead 100644
+--- a/parts/intake/src/claims_intake/parse.py
++++ b/parts/intake/src/claims_intake/parse.py
+@@ -3,7 +3,7 @@
+ from __future__ import annotations
+ 
+ import re
+-from typing import Any
++from typing import Any, Dict
+ 
+ from claims_contract.canonical import normalize_code
+ 
+@@ -11,7 +11,7 @@ _AMOUNT = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
+ _SHAPE = re.compile(r"[0-9]+(\.[0-9]+)?")  # claim-input.schema.json net.value pattern; fullmatch, never `$`
+ 
+ 
+-def to_cents(text: str) -> int | None:
++def to_cents(text):
+     """INT-3 and G-2: decimal text with at most two decimals becomes integer cents exactly; anything else is None."""
+     if not isinstance(text, str) or not _AMOUNT.fullmatch(text):
+         return None
+@@ -19,14 +19,14 @@ def to_cents(text: str) -> int | None:
+     return int(whole) * 100 + int(fraction.ljust(2, "0") or "0")
+ 
+ 
+-def _first_code(concept: dict[str, Any]) -> str:
++def _first_code(concept):
+     return str(concept["coding"][0]["code"])
+ 
+ 
+-def _parse_line(item: dict[str, Any], dx: list[int]) -> dict[str, Any]:
++def _parse_line(item: Dict[str, Any], dx):
+     if not _SHAPE.fullmatch(str(item["net"]["value"])):
+         raise ValueError("net.value is not decimal text")
+-    modifiers = sorted(_first_code(m) for m in item.get("modifier", []))  # CON-2: sorted array
++    modifiers = sorted([_first_code(m) for m in item.get("modifier", [])])  # CON-2: sorted array
+     return {
+         "line": item["sequence"],
+         "dos": item["servicedDate"],
+@@ -39,7 +39,7 @@ def _parse_line(item: dict[str, Any], dx: list[int]) -> dict[str, Any]:
+     }
+ 
+ 
+-def parse_claim(raw: dict[str, Any]) -> dict[str, Any]:
++def parse_claim(raw):
+     """FHIR-MAPPING rows 1-16. Raises KeyError, IndexError or TypeError when the input is not a claim-input record."""
+     if raw["resourceType"] != "Claim":
+         raise ValueError("resourceType must be Claim")
+diff --git a/parts/intake/src/claims_intake/procedure.py b/parts/intake/src/claims_intake/procedure.py
+index 10c9691..653e803 100644
+--- a/parts/intake/src/claims_intake/procedure.py
++++ b/parts/intake/src/claims_intake/procedure.py
+@@ -4,19 +4,20 @@ from __future__ import annotations
+ 
+ import csv
+ from pathlib import Path
++from typing import Dict, List, Tuple
+ 
+-Windows = dict[str, list[tuple[str, str]]]  # code -> [(start, end)]; end "" means it never ends
++Windows = Dict[str, List[Tuple[str, str]]]  # code -> [(start, end)]; end "" means it never ends
+ 
+ 
+-def _read(path: Path, start_col: str, end_col: str, windows: Windows) -> None:
+-    with path.open(encoding="utf-8", newline="") as handle:
++def _read(path, start_col, end_col, windows):
++    with open(path, "r", encoding="utf-8", newline="") as handle:
+         lines = (line for line in handle if not line.startswith("#"))
+         delimiter = "\t" if path.suffix == ".tsv" else ","
+         for row in csv.DictReader(lines, delimiter=delimiter):
+             windows.setdefault(row["code"], []).append((row[start_col], row[end_col]))
+ 
+ 
+-def load_table(reference: Path) -> Windows:
++def load_table(reference):
+     """R-9: HCPCS uses `added` and `terminated` (not `effective`); the fictional table uses its own two columns."""
+     windows: Windows = {}
+     _read(reference / "hcpcs" / "hcpcs2027-jan.tsv", "added", "terminated", windows)
+@@ -24,6 +25,6 @@ def load_table(reference: Path) -> Windows:
+     return windows
+ 
+ 
+-def is_active(code: str, dos: str, table: Windows) -> bool:
++def is_active(code, dos, table):
+     """INT-3: start <= DOS and (end is empty or DOS <= end); both ends inclusive. Dates are YYYY-MM-DD text."""
+     return any(start <= dos and (end == "" or dos <= end) for start, end in table.get(code, []))
