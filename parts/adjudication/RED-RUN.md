@@ -148,3 +148,20 @@ No ruling conflicted with a test or data row. Two points to note for the verifie
    The test asserts "not denied" and does not assert paid above 0, as the ruling says.
 2. The golden `adjudicated-claim.02.json` denies both lines under EDT-3 with PLAN adjustments equal to billed. This
    matches R-35 and the S-3 seam; the CLI smoke compares to it exactly.
+
+## Green run
+
+Command: `./mvnw -o -q -pl parts/adjudication -am verify` (the full reactor was not needed; `-am` also builds `libs/contract-java`).
+
+Revision: red `8f262ee`; built on HEAD `cdb3e7d` (the working tree holds the product files under `parts/adjudication/src/main`; no test, spec, data or contract file was edited by this lane).
+
+Counts (module `parts/adjudication`): collected 11, passed 11, failed 0, errors 0, skipped 0. `libs/contract-java`: 4 of 4 passed.
+
+Other checks: `sh libs/xlang-check/check.sh` passes (16 of 16 examples byte-equal, G-2 checks ok).
+
+Budget (`bun tools/budget.ts`): `parts/adjudication 385 / 750`; total `1534 / 5000`; no function over 40 lines.
+
+Files (six classes, as in ARCHITECTURE §6 plus the skeleton `Version`): `AdjudicationCli` (R-1, R-18, line order of R-35), `HttpMain` (R-18, localhost only),
+`TimelyFiling` (ADJ-1), `Pricing` (ADJ-2, R-19, R-20), `Benefits` (ADJ-3, R-21, R-22), `Eligibility` (ADJ-4, R-23). Each law has its ID in the Javadoc of the method that enforces it.
+
+No ASK: no law conflicted with a test.
