@@ -417,10 +417,14 @@ def _observed_counts(run: Run) -> dict[str, Any]:
                 if "denial" in line
             ),
         },
+        # AUD-2 (spec/ONTOLOGY.md:398): "A count of findings counts distinct findings." A finding is written, identically,
+        # on every claim in its evidence, so one finding sits on several claims. `findings` counts each finding once
+        # (the batch has 2); `claims_with_findings` counts the claims that carry one (9 placements). Review W3-F-2.
         "audit": {
             "in": flow["audit"]["in"],
             "out": flow["audit"]["out"],
-            "findings": sum(len(r["audit"]["findings"]) for r in audit),
+            "findings": len({json.dumps(f, sort_keys=True) for r in audit for f in r["audit"]["findings"]}),
+            "claims_with_findings": sum(1 for r in audit if r["audit"]["findings"]),
         },
     }
 

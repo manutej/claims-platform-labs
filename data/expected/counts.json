@@ -5,7 +5,8 @@
     "out": 215
   },
   "audit": {
-    "findings": 9,
+    "claims_with_findings": 9,
+    "findings": 2,
     "in": 215,
     "out": 215
   },
