@@ -389,3 +389,15 @@ Data review R2 (`spec/DATA-REVIEW-R2.md`), applied in the same table and generat
 - **Walking aids** (E0100, E0105, E0114) carry lower-limb diagnoses only, and no second diagnosis. Cane rows: injury 18+, or knee and hip arthrosis 50+ (M2550 and M5450 dropped). Also: Q0092 only at POS 12, G0009 from age 50, G0101 without Z1231, J1100 from age 40.
 - R2-8, R2-9 and R2-10 applied as one-cell changes; R2-7 not applied (the review accepted it).
 
+
+## 10. Wave 2 rulings that touch this file (2026-12-09)
+
+`spec/WAVE2-RULINGS.md` rules the product-lane ASKs. No data file changed. What it settles here:
+
+- §7.11 item 1 (network): the rendering NPI selects the `benefits.csv` row; an NPI with no row is `out` (R-21). A member has one `deductible_met_cents`, compared with the deductible of the row that applies (R-22).
+- §7.11 item 2 (`lines[].dx`): intake writes every diagnosis `seq` on every line (R-37).
+- §7.11 item 3 (AUD-1): reading A stands, by table membership alone, whatever the pair's dates (R-25, R-27 to R-31).
+- §7.5: the third `releases.json` row in the coding test is `icd10cm-fy2028`, effective 2027-10-01, because the contract's `release_id` pattern refuses any other shape (R-36).
+- §3 `reason_codes.csv`: the `law` column names the law that owns the wording; COD-2 refusals use `CODE-010` (R-3). `PLAN-145` is written with law `ADJ-2` (R-19).
+- §3 `procedures_fictional.csv`: `effective_date` and `termination_date` are INT-3's `added` and `terminated`; the HCPCS column `effective` is not read (R-9).
+- ONTOLOGY ADJ-4's examples now use members `ZZM000000013` and `ZZM000000016` as built (R-23).

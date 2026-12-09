@@ -184,7 +184,7 @@ convention under it), `spec/DATA.md` (§10, a pointer). No data file changes. No
 - **Ruling**: `DATA.md` §7.3 is now the law text. A column-two denial is `EDT-2` with `PLAN-111` when either line of
   the pair carries a modifier from `bypass_modifiers.csv` and the denial stands (indicator 0 or 9); it is `EDT-1` with
   `PLAN-110` when neither line does. A modifier outside the list is not a bypass modifier.
-- **Reason**: the label then says what the submitter tried, and it is how the fixtures and `appealable_laws.csv` already read.
+- **Reason**: the label then says what the submitter tried, and it is how `data/fixtures/labels.jsonl` already labels the two EDT-2 claims.
 - **Data or law**: the law moves; no data changes.
 - **Files**: `ONTOLOGY.md` EDT-1 (Law), EDT-2 (Law, No).
 - **Tests** (`Edt2ModifierTest`): in `bypassRequiresIndicatorOne` and `indicatorNineGrantsNothing`, `assertDenied(x, 2)`
@@ -380,7 +380,7 @@ convention under it), `spec/DATA.md` (§10, a pointer). No data file changes. No
 ### R-37 `lines[].dx` (`DATA.md` §7.11 item 2)
 - **Ruling**: the input has no path for it, so intake writes every diagnosis `seq` of the claim, ascending, on every
   line. Nothing downstream reads it. `item[].diagnosisSequence` stays out of the input schema.
-- **Reason**: the contract requires the field and all 16 golden records already look like this.
+- **Reason**: the contract requires the field, and every golden record with lines already looks like this (`"dx":[1]` on one diagnosis).
 - **Files**: none (the intake green cell updates the note in `contracts/FHIR-MAPPING.md`).
 - **Tests** (`acceptance/test_intake.py::_run`): validate every accepted record against `contracts/claim.schema.json`
   and every reject against `contracts/reject.schema.json`; in INT-3, assert `lines[0]["dx"] == [1]` for claim 151.
@@ -391,7 +391,7 @@ convention under it), `spec/DATA.md` (§10, a pointer). No data file changes. No
 - **Files**: none. **Tests**: none beyond R-15.
 
 ### R-39 Smoke tests have oracles
-- **Ruling**: the five golden chains (`claim` to `coded-claim` to `edited-claim` to `adjudicated-claim` to
+- **Ruling**: the two golden chains (`claim` to `coded-claim` to `edited-claim` to `adjudicated-claim` to
   `audited-claim`, `.01` and `.02`) were checked: each record is the previous one plus one section. Coding, edits and
   adjudication smoke tests compare stdout with them (R-5, R-15, R-18). Intake's smoke test uses the 236 fixtures.
 - **Reason**: exit 0 alone passes an empty program.

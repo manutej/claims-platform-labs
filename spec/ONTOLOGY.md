@@ -1,6 +1,6 @@
 # Claims platform: the laws, as an ontology
 
-Status: design spec, 2026-12-09, amended the same day by `WAVE2-RULINGS.md` (rulings R-1 to R-42; law IDs unchanged). Nothing here is built yet. Every example value below was either measured on
+Status: design spec, 2026-12-09, amended the same day by `WAVE2-RULINGS.md` (rulings R-1 to R-40; law IDs unchanged). Nothing here is built yet. Every example value below was either measured on
 2026-12-09 from the CMS files named in `DATA.md` or is fictional by construction; nothing is taken from the seed repo.
 
 Read this as a tree of depth 3, never as a flat list:
