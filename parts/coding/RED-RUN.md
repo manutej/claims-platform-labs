@@ -101,3 +101,23 @@ Reason each test is red (every one an assertion on a missing entry point, none a
 - `test_cod4_principal_and_duplicates`: `claims_coding.sequencing does not exist yet`.
 - `test_cod5_age_boundaries_and_leap_day`: `claims_coding.age does not exist yet`.
 - `test_cli_smoke_runs_on_fixture_slice`: `claims-coding console script is not installed (parts/coding has no CLI yet)`.
+
+## Green run, phase A (cells 2.1 COD-1, 2.2 COD-2, 2.3 COD-3 single-release form)
+
+Command: `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_coding.py parts/coding -q -rA`, on top of revision
+`fbf2b7c` (red revision 052ad15), with uncommitted product files `parts/coding/src/claims_coding/normalize.py` and
+`codeset.py`. Counts: 9 collected (8 acceptance plus the skeleton smoke test), 4 passed, 5 failed.
+
+Pass: `test_cod1_seventh_character_and_placeholder_preserved`, `test_cod2_header_codes_are_not_billable`,
+`test_cod3_single_release_form`, and the skeleton smoke test.
+
+Still red, all expected:
+- `test_cod3_validity_follows_date_of_service` and `test_cod3_result_is_independent_of_claim_order`: need
+  `codeset.load_registry`, `release_for` and `validate.validate_dx` (cell 2.4, the registry). Phase A has no registry.
+- `test_cod4_principal_and_duplicates` (cell 2.5), `test_cod5_age_boundaries_and_leap_day` (cell 2.6): not in this phase.
+- `test_cli_smoke_runs_on_fixture_slice`: no `claims-coding` console script (the CLI needs `validate_dx`, COD-4 and COD-5).
+
+Phase A code knows one table at a time: `is_billable(code, table_path)` reads that table (cached by path). No date, no
+release IDs, no registry. `mypy --strict` and `ruff check` / `ruff format --check` are clean on `parts/coding`.
+Budget (`bun tools/budget.ts`): parts/coding 35 / 650 lines (total moves with other lanes).
+No ASK: no law and test conflict arose.
