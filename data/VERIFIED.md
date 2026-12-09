@@ -69,3 +69,15 @@ python data/fetch/fetch_cms.py fetch    # downloads to data/fetch/.cache (git-ig
 python data/fetch/fetch_cms.py build    # writes the four TSVs and pins their sha256
 python data/fetch/fetch_cms.py verify
 ```
+
+## Independent verifier rerun (2026-12-09, clean clone at 94f0096)
+
+- `pytest tests/data -q -rs`: 20 passed, 0 failed, 1 skipped, 21 collected. The skip is
+  `test_rebuild_from_cached_downloads_is_byte_identical`: `data/fetch/.cache/` is git-ignored, so a clean clone
+  cannot run it. The earlier "21 passed" holds only on the builder's machine with the cache present.
+- `mypy --strict data/fetch/fetch_cms.py`: clean.
+- CPT guard: a planted `99213` row in the HCPCS table turned the test red. Residual gap: AMA descriptor text with
+  no digits and no "cpt" word is not detected.
+- Code shape: 19 FY2026 and 26 FY2027 codes start `QA` (second character a letter, e.g. `QA00101`), straight from
+  the CMS order file. Any format check or law that assumes letter-digit at positions 1-2 is wrong for these.
+  Not yet covered by a test; to be stated in the coding laws (wave 2, COD lane).
