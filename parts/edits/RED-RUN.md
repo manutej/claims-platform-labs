@@ -54,3 +54,33 @@ The one pass is the skeleton `VersionTest`. Every failure is an `AssertionFailed
   reason table but is not asserted, because of ASK 3.
 - Input for the EDT-3 example test is `contracts/examples/coded-claim.02.json`, read from disk.
 - The smoke slice is the two committed coded-claim examples, because `data/expected/coded.jsonl` is built in wave 3.
+
+## Post-rulings (WAVE2-RULINGS.md, a25a69b)
+
+**Command:** `./mvnw -o -q -pl parts/edits -am verify -Dsurefire.failIfNoSpecifiedTests=false`
+
+**Revision:** HEAD 052ad15 (a WIP snapshot by another agent that already contains an intermediate state of these
+edits). The post-ruling changes are uncommitted on top of it. Nothing committed by this pass.
+
+**Counts:** collected 21, passed 1 (`VersionTest`), failed 20, errors 0, skipped 0. No compilation errors. Every failure
+is an `AssertionFailedError`.
+
+**Changes applied from the rulings:**
+- R-14 confirmed the entry point `EditsCli.editClaim(String, Path)`. `EditsSeam` already matches it and no longer calls
+  itself an ASK. `EditsSeam.assertDenied` is deleted.
+- R-15 rewrote `EditsCliSmokeTest` to `EditsCli --plan <data/plan>`, stdin to stdout, with stderr kept separate. The
+  oracle is `contracts/examples/edited-claim.01.json` and `.02.json` (R-39), compared exactly.
+- R-16 `Edt2ModifierTest`: `bypassRequiresIndicatorOne` (No half) and `indicatorNineGrantsNothing` now assert
+  `EDT-2`, `PLAN-111`. Added the column-one case: `ZZ120` with `XS`, `ZZ121` plain, DOS 2026-11-11, line 2 is `EDT-2`,
+  `PLAN-111`.
+- R-35 `Edt1PtpTest`: added `pairDenialIsJudgedBeforeTheUnitLimit` and `chainedPairsDenyEachColumnTwo`.
+- R-17 needs no test change. The four ASKs are closed (R-14 to R-17). No ruling conflicts with a test or a data row.
+
+**Why each test is red** (every product-facing test fails on the missing entry point; the smoke test fails on its exit code):
+- `EditsCliSmokeTest.stdinToStdoutMatchesTheGoldenEditedClaimsAndExitsZero`: exit 1 from the child JVM,
+  `ClassNotFoundException: lab.claims.edits.EditsCli`, so `expected: <0> but was: <1>`.
+- The other 19 law tests (Edt1PtpTest 7, Edt2ModifierTest 5, Edt3MueTest 7): `lab.claims.edits.EditsCli is not built
+  yet: the edits stage has no entry point (EDT-1 to EDT-3 red)`, raised by `EditsSeam` at the entry-point lookup,
+  which is an assertion.
+- Failures by class: Edt1PtpTest 7 of 7, Edt2ModifierTest 5 of 5, Edt3MueTest 7 of 7, EditsCliSmokeTest 1 of 1.
+  The skeleton `VersionTest` passes (1 of 1). Total 20 failed, 21 collected.
