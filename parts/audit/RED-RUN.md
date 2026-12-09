@@ -64,7 +64,7 @@ providers as in ONTOLOGY AUD-1 and AUD-2 Yes examples.
 
 ## Post-rulings (spec/WAVE2-RULINGS.md, commit a25a69b)
 
-Revision: `a25a69b` (rulings final). The ASK list above is superseded by R-25 to R-34 and R-40; the rulings are cited in
+Revision: `a25a69b` (rulings final; HEAD is now `fbf2b7c`, a WIP snapshot by another lane, and these files are uncommitted against it). The ASK list above is superseded by R-25 to R-34 and R-40; the rulings are cited in
 the test comments. Uncommitted.
 
 Changes to the tests: `--plan data/plan` on every run (R-1, R-26); column-two lines are column2 membership in any row,
