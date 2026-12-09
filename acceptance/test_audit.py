@@ -127,7 +127,9 @@ def _pair_claim(
     )
     record = _header(claim_id, npi)
     if billing_npi is not None:
-        record["billing_npi"] = billing_npi  # R-30 / AUD-1: the provider is the rendering NPI, not this one
+        record["billing_npi"] = (
+            billing_npi  # R-30 / AUD-1: the provider is the rendering NPI, not this one
+        )
     record["lines"] = [
         _line(1, "ZZ120", column_one, 1, COLUMN_ONE_FEE, DOS),
         _line(2, "ZZ121", modifiers, 1, COLUMN_TWO_FEE, DOS),
@@ -348,7 +350,14 @@ def _check_billing_key() -> None:
     # lines with XS, as the seeded twin pattern) and each billed by a different fictional provider from
     # providers.jsonl. Keyed by rendering_npi: one provider with six, all bypassed, so it fires with the six IDs as
     # evidence (R-31). Keyed by billing_npi: six providers with one claim each, so nothing fires.
-    billing = ["1900000010", "1900000036", "1900000044", "1900000069", "1900000077", "1900000085"]
+    billing = [
+        "1900000010",
+        "1900000036",
+        "1900000044",
+        "1900000069",
+        "1900000077",
+        "1900000085",
+    ]
     ids = _ids(391, 6)
     inputs = [
         _pair_claim(cid, SEEDED_NPI, ["XS"], billing_npi=bill)
@@ -453,7 +462,9 @@ def test_aud2_findings_carry_law_and_sorted_evidence() -> None:
     # AUD-1 Law: units-ceiling fires at 3 or more claims; exactly three fires (the Yes example).
     # R-30: each of the three output records carries the expected finding.
     ids = ["CLM-2026-000188", "CLM-2026-000190", "CLM-2026-000197"]
-    inputs = [_units_claim(cid, SEEDED_NPI) for cid in ids]
+    # M10 (verifier follow-up): fed in reverse ID order, so unsorted evidence would show. AUD-2 Law requires the sort:
+    # "the claim IDs that are its evidence, sorted".
+    inputs = [_units_claim(cid, SEEDED_NPI) for cid in reversed(ids)]
     _assert_valid_inputs("AUD-2", inputs)
     out = _run_audit("AUD-2", inputs)
     expected_finding = {"rule": "units-ceiling", "law": "EDT-3", "evidence": ids}
