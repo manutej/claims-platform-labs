@@ -19,3 +19,18 @@ Intake now reads the whole batch before deciding (W3-1), so an input-shape error
 any record or reject is written. That is the clearer reading of R-1: a run that exits 1 has no output a later stage
 could mistake for a finished batch. The earlier note "nothing is written for that claim" is superseded: nothing is
 written for the run.
+
+## W3-3 Seam ASKs (`acceptance/RED-RUN-W3-SEAMS.md`)
+
+1. **S-2 DOS case: add it.** The law's Yes (coded under FY2026, DOS 2026-07-01, edited with pairs active on
+   2026-07-01) gets its own Java test, seen red on a plant where edits takes its date from `coding.release_id` or
+   the claim instead of the line DOS.
+2. **`readjudicated.jsonl`** is the Java adjudicator's output for the corrected claims that appeals re-submits
+   (`ARCHITECTURE.md` §4, appeals row), committed so appeals needs no JVM. Its input is the corrected claims built
+   from `data/fixtures/appeals.jsonl`. It is generated in cell 3.4 by the same `AdjudicationCli` as
+   `adjudicated.jsonl`; S-4's no-loss and denial-classification checks apply to both; the two files are not equal.
+3. **S-3 hand-written input: accepted.** The adjudication module depends only on `contract-java`; a cross-module golden
+   adds coupling for no gain, and the hand-written values cite their data rows. The whole-pipeline tests (P-1 to
+   P-3) cover edits feeding adjudication for real.
+4. **Non-empty guard: confirmed.** A golden-reading test also asserts its golden is non-empty and, for S-4, holds at
+   least one denial, so it cannot pass on nothing (constitution G3: a check must be able to fail).
