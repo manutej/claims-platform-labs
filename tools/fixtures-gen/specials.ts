@@ -29,7 +29,7 @@ function needDx(ctx: Ctx, codes: readonly string[], m: Member, dos: string): str
 function rtLtPairs(ctx: Ctx): void {
   ["ZZ120", "L1830", "ZZ130", "ZZ132"].forEach((code, i) => {
     const dos = side(ctx, i);
-    const member = pickMember(ctx, dos, { minAge: 18 });
+    const member = pickMember(ctx, dos, { minAge: 50 });
     const billing = pickProvider(ctx, member);
     const line = priced(ctx, code, dos, "11", 1);
     for (const mod of ["RT", "LT"]) add(ctx, { tag: `${mod}${i}`, label: "clean", member, billing, dos, dx: ["M2550"], lines: [{ ...line, mods: [mod] }] }); // a limb: every code above allows M2550
@@ -38,11 +38,11 @@ function rtLtPairs(ctx: Ctx): void {
 
 // Six claims, each billed twice: by the seeded provider (XS on its column-two line) and by its twin (XS on the first only).
 function auditTwins(ctx: Ctx): void {
-  const orphans = ctx.rng.shuffle(["ZZ121", "ZZ131", "ZZ141", "ZZ151", "ZZ220", "ZZ221", "ZZ300", "ZZ301"]).slice(0, 6);
+  const orphans = ctx.rng.shuffle(["ZZ121", "ZZ131", "ZZ141", "ZZ151", "ZZ220", "ZZ221", "ZZ300"]).slice(0, 6);
   const extras = ["A4206", "A4253", "E0100", "E0105", "J1815", "V2020"];
   orphans.forEach((orphan, i) => {
     const dos = side(ctx, i);
-    const member = pickMember(ctx, dos, { minAge: 18 });
+    const member = pickMember(ctx, dos, { minAge: 50 });
     const extra = ctx.rng.chance(0.5) ? ctx.rng.shuffle(extras).find((e) => commonDx(ctx, [orphan, e], member, dos) !== undefined) : undefined;
     const codes = extra === undefined ? [orphan] : [orphan, extra];
     const lines = codes.map((c) => priced(ctx, c, dos, "11", 1));
@@ -57,15 +57,21 @@ function auditTwins(ctx: Ctx): void {
 
 // Six one-line claims: QF-STANDARD member past the 100000 deductible, out-of-network provider, allowed cents = 10 mod 20,
 // so that 3500 bps of the allowed amount lands on a half cent (DATA.md 7.8, G-2).
-const HALF_DX: Record<string, string> = { J1100: "J029", J3420: "E538", E0100: "M2550", A4253: "E119", E0105: "M2550", A4206: "E1165" };
+const HALF_DX: Record<string, string> = { J0696: "J189", J3420: "E538", E0100: "S93401A", A4253: "E119", E0105: "S8990XA", A4206: "E1165" };
 function halfCents(ctx: Ctx): void {
   const members = ctx.t.members.filter((m) => m.plan === "QF-STANDARD" && m.met >= 100_000);
   const out = providersIn(ctx, "out");
   for (let i = 0; i < 6; i++) {
-    const member = members[i % members.length]!;
-    let dos = side(ctx, i);
-    while (!useSlot(ctx, member, dos)) dos = side(ctx, i);
     const code = Object.keys(HALF_DX)[i]!;
+    let dos = side(ctx, i);
+    let member = members[i % members.length]!;
+    // Any deductible-met member the scenario table allows (age) for this code, on a day that member is free.
+    for (let n = 0; n < 500; n++) {
+      const fit = members.filter((m) => ctx.sc.allows(code, HALF_DX[code]!, ageAt(m.dob, dos), m.sex, "11"));
+      member = ctx.rng.pick(fit.length > 0 ? fit : members);
+      if (useSlot(ctx, member, dos)) break;
+      dos = side(ctx, i);
+    }
     const fee = feeFor(ctx.t, code, "11", dos)!;
     const k = ctx.rng.int(Math.ceil((0.65 * fee - 10) / 20), Math.floor((fee - 10) / 20));
     const line: Line = { code, mods: [], units: 1, pos: "11", cents: 20 * k + 10 };
@@ -74,7 +80,7 @@ function halfCents(ctx: Ctx): void {
 }
 
 function twoLine(ctx: Ctx, tag: string, codes: [string, string], mods: [string[], string[]], dos: string): void {
-  const member = pickMember(ctx, dos, { minAge: 18 });
+  const member = pickMember(ctx, dos, { minAge: 50 });
   const lines = codes.map((c, i) => priced(ctx, c, dos, "11", 1, mods[i]));
   add(ctx, { tag, label: "clean", member, billing: pickProvider(ctx, member), dos, dx: [needDx(ctx, codes, member, dos)], lines });
 }
@@ -85,7 +91,7 @@ function pairPositives(ctx: Ctx): void {
   twoLine(ctx, "bypass", ["ZZ140", "ZZ141"], [[], ["XS"]], dayIn(ctx, ...BEFORE));
   twoLine(ctx, "xu-clean", ["ZZ150", "ZZ151"], [[], ["XU"]], dayIn(ctx, "2025-10-02", "2026-09-30"));
   const dos = dayIn(ctx, ...AFTER);
-  const member = pickMember(ctx, dos, { minAge: 18 });
+  const member = pickMember(ctx, dos, { minAge: 50 });
   const lines = [priced(ctx, "ZZ310", dos, "11", 2), priced(ctx, "ZZ310", dos, "11", 4)]; // 2 + 4 = the limit of 6
   add(ctx, { tag: "at-limit", label: "clean", member, billing: pickProvider(ctx, member), dos, dx: [needDx(ctx, ["ZZ310"], member, dos)], lines });
 }

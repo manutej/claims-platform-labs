@@ -9,7 +9,7 @@ import { billableOn, FY2027_START } from "./tables";
 const WINDOWS = {
   before: ["2025-10-01", "2026-09-30"], after: [FY2027_START, "2026-12-05"], anniv: ["2025-10-01", "2025-12-04"],
 } as const;
-const DAY_TRIES = 60;
+const DAY_TRIES = 200;
 
 // A diagnosis the clean claims have not carried yet and that is billable on dos, so every curated code turns up
 // whatever the seed (the rarest ones need a child, or a woman over 20, on a lucky day otherwise).
@@ -28,12 +28,16 @@ function candidates(ctx: Ctx, plan: Plan, want: string | undefined): string[] {
 
 function deal(ctx: Ctx, plan: Plan): { dos: string; content: Content } {
   const [from, to] = WINDOWS[plan.anniv ? "anniv" : plan.after ? "after" : "before"];
+  const tried = new Set<string>();
   for (let i = 0; i < DAY_TRIES; i++) {
     const dos = dayIn(ctx, from, to);
     const want = plan.forced ?? (plan.anniv ? undefined : unusedDx(ctx, dos));
-    const first = leastUsed(ctx, "p", candidates(ctx, plan, want));
+    // The least used procedure that has not just failed to find a member: a once-only service can run out of members.
+    const open = candidates(ctx, plan, want).filter((c) => !tried.has(c));
+    const first = leastUsed(ctx, "p", open.length > 0 ? open : candidates(ctx, plan, want));
     const content = dealClaim(ctx, first, dos, want);
     if (content !== undefined) return { dos, content };
+    tried.add(first);
   }
   throw new Error(`fixtures: no claim fits ${JSON.stringify(plan)}`);
 }

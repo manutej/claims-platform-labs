@@ -3,11 +3,13 @@
 import { addDays } from "./dates";
 import { findMember, leastUsed, priced, type Ctx } from "./ctx";
 import { secondaries } from "./dx";
+import { onceOk } from "./frequency";
 import type { Line } from "./model";
 import type { Member } from "./tables";
 import { billableOn, pairsWith } from "./tables";
 import { ageAt } from "./dates";
 
+const WALKING_AIDS = ["E0100", "E0105", "E0114"]; // lower-limb diagnoses only, so no second diagnosis rides along (R2-1)
 const NEVER_TOGETHER = [["G0438", "G0439"]]; // an initial and a subsequent wellness visit on one day make no sense
 
 export interface Content { member: Member; dx: string[]; lines: Line[] }
@@ -33,7 +35,7 @@ function unitsFor(ctx: Ctx, code: string): number {
 function extraCodes(ctx: Ctx, codes: string[], dx: string, m: Member, age: number, pos: string): string[] {
   const out = [...codes];
   for (let i = ctx.rng.pick([0, 0, 0, 0, 1, 1, 1, 2]); i > 0; i--) {
-    const open = ctx.sc.codes.filter((c) => fits(ctx, c, out) && ctx.sc.allows(c, dx, age, m.sex, pos));
+    const open = ctx.sc.codes.filter((c) => fits(ctx, c, out) && onceOk(ctx, m.id, c, out) && ctx.sc.allows(c, dx, age, m.sex, pos));
     if (open.length > 0) out.push(leastUsed(ctx, "p", open));
   }
   return out;
@@ -41,7 +43,7 @@ function extraCodes(ctx: Ctx, codes: string[], dx: string, m: Member, age: numbe
 
 // Content for the first procedure on a date of service, or undefined when no member fits (the caller tries another day).
 export function dealClaim(ctx: Ctx, first: string, dos: string, forcedDx?: string): Content | undefined {
-  const member = findMember(ctx, dos, (m, age) => ctx.sc.dxOptions(first, age, m.sex).some((d) => billableOn(ctx.t, d, dos) && (forcedDx === undefined || d === forcedDx)));
+  const member = findMember(ctx, dos, (m, age) => onceOk(ctx, m.id, first, []) && ctx.sc.dxOptions(first, age, m.sex).some((d) => billableOn(ctx.t, d, dos) && (forcedDx === undefined || d === forcedDx)));
   if (member === undefined) return undefined;
   const age = ageAt(member.dob, dos);
   const options = ctx.sc.dxOptions(first, age, member.sex).filter((d) => billableOn(ctx.t, d, dos) && (forcedDx === undefined || d === forcedDx));
@@ -49,7 +51,7 @@ export function dealClaim(ctx: Ctx, first: string, dos: string, forcedDx?: strin
   const pos = leastUsed(ctx, "o", ctx.sc.posOptions(first, primary, age, member.sex));
   const codes = extraCodes(ctx, [first], primary, member, age, pos);
   const lines = codes.map((code) => priced(ctx, code, dos, pos, unitsFor(ctx, code)));
-  return { member, dx: [primary, ...secondaries(ctx, primary, age, dos)], lines };
+  return { member, dx: [primary, ...(codes.some((c) => WALKING_AIDS.includes(c)) ? [] : secondaries(ctx, primary, age, dos))], lines };
 }
 
 export const dayIn = (ctx: Ctx, from: string, to: string): string => {

@@ -3,16 +3,17 @@
 import { ageAt, addDays } from "./dates";
 import type { Claim, Line } from "./model";
 import { Rng } from "./rng";
+import { recordLines } from "./frequency";
 import { Scenarios } from "./scenario";
 import { AUDIT, covered, feeFor, type Member, type Tables } from "./tables";
 
 // `uses` counts what the clean claims carry so far ("p:" procedure, "d:" first diagnosis, "o:" place of service), so a
 // draw can take the least used choice and every code, diagnosis and place turns up without a lucky seed.
-export interface Ctx { rng: Rng; t: Tables; sc: Scenarios; claims: Claim[]; used: Set<string>; uses: Map<string, number> }
+export interface Ctx { rng: Rng; t: Tables; sc: Scenarios; claims: Claim[]; used: Set<string>; uses: Map<string, number>; seen: Set<string> }
 export interface MemberWish { minAge?: number; exactAge?: number; plan?: string }
 
 export const newCtx = (seed: number, t: Tables): Ctx =>
-  ({ rng: new Rng(seed), t, sc: new Scenarios(t.scenarios), claims: [], used: new Set(), uses: new Map() });
+  ({ rng: new Rng(seed), t, sc: new Scenarios(t.scenarios), claims: [], used: new Set(), uses: new Map(), seen: new Set() });
 
 // The least used of the items (ties broken by the seed); the items must be in a fixed order.
 export function leastUsed(ctx: Ctx, kind: "p" | "d" | "o", items: readonly string[]): string {
@@ -72,6 +73,7 @@ export function add(ctx: Ctx, d: Draft): Claim {
   };
   ctx.claims.push(claim);
   if (d.label === "clean") {
+    recordLines(ctx, d.member.id, d.lines.map((l) => l.code));
     bump(ctx, `d:${d.dx[0]}`);
     for (const l of d.lines) { bump(ctx, `p:${l.code}`); bump(ctx, `o:${l.pos}`); }
   }

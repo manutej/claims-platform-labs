@@ -366,7 +366,7 @@ Test changes: none (the docstring of `test_new_files_add_under_point_two_megabyt
 Review: `spec/DATA-REVIEW-R1.md` (F-1 to F-9). The clean claims were random draws, so a pap smear met a prostate exam and a
 diabetes code sat on an infant. Two things were added, both generated (`tools/gen-plan.ts`, checked by `--check`):
 
-- **`data/plan/scenarios.csv`** (27 scenarios, 96 rows). Columns: `scenario_id, procedure_code, dx_codes, min_age, max_age,
+- **`data/plan/scenarios.csv`** (28 scenarios, 71 rows, at most 8 diagnosis codes per row; the 40-row cap is ASK-R2-A). Columns: `scenario_id, procedure_code, dx_codes, min_age, max_age,
   sex, pos_codes`; `dx_codes` and `pos_codes` are `|`-separated, `sex` is `F`, `M` or `any`, ages are whole years on the date of
   service. Each row says: this procedure goes with one of these first diagnoses, for a member of this age and sex, at one of
   these places of service (example: `flu-shot,G0008,Z23,1,120,any,11|12|19`). Codes are the 25 vendored HCPCS Level II codes, the
@@ -382,4 +382,10 @@ allows. Also changed in the same pass: the fee table (F-6, hand-set Level II fee
 edge cases (an adult member unless the case needs an age; F-3, F-8), the appeals (a decision never predates its claim; F-7) and
 one built-in positive, `example-hip`, the 90-year-old right hip fracture that `contracts/examples/*` and
 `acceptance/fixtures/contract/*` are built from (F-1: every shared member, claim and appeal ID resolves in the fixtures).
+
+Data review R2 (`spec/DATA-REVIEW-R2.md`), applied in the same table and generator:
+- **`data/plan/scenario_stories.csv`** (`scenario_id,story`): one plain sentence per scenario, generated. Kept out of `scenarios.csv` because the R1 test pins its seven-column header (ASK-R2-B).
+- **Once per member** (`tools/fixtures-gen/frequency.ts`): wellness (G0438, G0439), prostate (G0102, G0103) and screening (G0121, G0101, Q0091 and the ZZ screening codes) appear at most once per member on clean claims, never twice on one claim.
+- **Walking aids** (E0100, E0105, E0114) carry lower-limb diagnoses only, and no second diagnosis. Cane rows: injury 18+, or knee and hip arthrosis 50+ (M2550 and M5450 dropped). Also: Q0092 only at POS 12, G0009 from age 50, G0101 without Z1231, J1100 from age 40.
+- R2-8, R2-9 and R2-10 applied as one-cell changes; R2-7 not applied (the review accepted it).
 

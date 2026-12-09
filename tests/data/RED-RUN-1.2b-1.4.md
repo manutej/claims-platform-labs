@@ -259,3 +259,10 @@ Notes for the data cell:
 2. The screening set is G0121, G0101, Q0091 and every procedures_fictional.csv code whose description says "screening" (10 codes today). Read that way, the 365-day rule fails for 14 members, more than the review's examples.
 3. R2-7 to R2-10 (low) are not tested.
 4. The R1 suite (`tests/data/test_data_review_r1.py`) now passes 19 of 19 on the regenerated data. The "Data review R1" section above records its red state at the time it was written.
+
+## Data review R2: ASK items (green cell)
+
+Round 2 result: 16 of 18 R2 tests pass. Two stay red and need a ruling; neither is a data bug.
+
+- ASK-R2-A `test_load_scenario_table_has_at_most_40_rows`: `scenarios.csv` has 71 rows (28 scenarios). Two passing tests force more than 40: R1 requires one `procedure_code` per row, and the fixture test requires all 55 fee-schedule codes on clean claims, so at least 55 rows. Options: allow `|`-separated procedure codes in one row (changes the R1 matcher and the generator) or lift the cap to about 75.
+- ASK-R2-B `test_load_scenario_table_has_a_story_column`: the R1 test pins the header to exactly seven columns, so `story` cannot join `scenarios.csv`. The stories (28 plain sentences, one per scenario id) are in `data/plan/scenario_stories.csv` (`scenario_id,story`), generated and `--check`ed. Ruling needed: widen the R1 header test, or accept the companion file.

@@ -7,7 +7,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fictionalNpi, memberId } from "./ids";
-import { SCENARIO_HEADER, scenarioRows } from "./scenarios";
+import { SCENARIO_HEADER, scenarioRows, STORIES } from "./scenarios";
 
 const BANNER = "# FICTIONAL. Quillfeather Health Plan is not a real plan. Not CMS, NCCI, MUE or X12 data.";
 const BASE_DATE = "2025-10-01";
@@ -156,7 +156,8 @@ function providers(): string {
 // data/plan/scenarios.csv (DATA.md section 9). Kept apart from buildPlan(), whose eleven files DATA.md section 3 fixes.
 export function buildScenarios(): Plan {
   const zz = ZZ_ACTIVE.map((code, i) => ({ code, category: CATEGORY[i % 5]! })).filter((z) => !NO_FEE.has(z.code));
-  return { "scenarios.csv": csv(SCENARIO_HEADER, scenarioRows(zz)) };
+  const quoted = STORIES.map(([id, story]) => [id, `"${story}"`]); // a story may hold commas
+  return { "scenarios.csv": csv(SCENARIO_HEADER, scenarioRows(zz)), "scenario_stories.csv": csv(["scenario_id", "story"], quoted) };
 }
 
 export function buildPlan(): Plan {
