@@ -38,3 +38,15 @@ PASS for 0.1, 0.2, 0.3, 0.5; 0.4 (class-machine timing) NOT RUN.
 `./lab test` under `unshare -rn` exit 0. Planted faults: 1,000-line file in parts/intake -> budget exit 1
 ("1001 lines, cap 450"); broken Java and Python smoke tests -> `./lab test` exit 1. Test files unchanged since red.
 Note: budget lists parts/appeals (cap 400), which does not exist yet; the learner builds it in G1.
+
+## Wave 1 independent verifier (2026-12-09, clean clone at 3fa4324)
+
+PASS for 1.1 (contracts) and 1.3 (fictional IDs, plan tables). acceptance 6/6, contract-java 4/4, `bun test tools/`
+36/36, xlang 16/16 byte-equal, `gen-plan --check` clean, budget 364/5000 (contract-py 149/150: no headroom).
+Planted faults all red on a value: CON-1 key swap (py), CON-3 rewritten coding status (py `test_contract.py:110`,
+java `Con3AppendOnlyTest.java:26`), G-3 real-valid NPI in providers.jsonl. Plan data: no five-digit codes, every fee
+code exists, all cents integer.
+Gap found and closed by the orchestrator: disabling Java's section refusal left `./lab test` green, because the
+cross-language check ran only by hand. `./lab test` now runs `libs/xlang-check/check.sh`; the same plant now exits 1
+("FAIL (accepted): CON-3 coded record under the claim schema"); restored, exit 0; `test_lab.sh` still 16/16.
+Earlier counts in `acceptance/RED-RUN.md` and the Wave 0 section are snapshots of their time, not current.
