@@ -15,7 +15,7 @@ Start one with `./lab start <ID>`. You are done when `./lab check <ID>` prints `
 | B7 | Claim content in the intake log | 25 | core |
 | B8 | Paid on never-bypass pairs | 35 | core |
 | G1 | Build the appeals service from its spec | 75 | core |
-| X2 | One set of Copilot instructions | 40 | core |
+| X2 | Set your team's standards | 40 | core |
 | X1 | One lint, type and ownership policy | 40 | full set |
 | B4 | Header code accepted | 20 | pool |
 | B5 | 17-year-olds fail the age edit | 25 | pool |

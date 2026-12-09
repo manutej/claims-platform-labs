@@ -1,12 +1,30 @@
 {
   "id": "X2",
-  "title": "Write the missing Python instructions file",
+  "title": "Set your team's standards",
   "minutes": 40,
   "language": "python",
   "plant": "start.patch",
   "pytest": [],
   "maven": [],
-  "extra": ["python3 -I labs/X2/check_x2.py"],
-  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "acceptance/", "tests/", "parts/", "libs/", "AGENTS.md", ".github/copilot-instructions.md", ".github/instructions/java.instructions.md", ".github/instructions/data.instructions.md", ".github/prompts/", ".github/agents/", "labs/"],
-  "max_files": 1
+  "extra": [
+    "python3 -I labs/X2/check_x2.py"
+  ],
+  "protected": [
+    "contracts/",
+    "data/expected/",
+    "data/plan/",
+    "data/icd10cm/",
+    "data/hcpcs/",
+    "acceptance/",
+    "tests/",
+    "parts/",
+    "libs/",
+    "AGENTS.md",
+    ".github/copilot-instructions.md",
+    ".github/instructions/data.instructions.md",
+    ".github/prompts/",
+    ".github/agents/",
+    "labs/"
+  ],
+  "max_files": 3
 }

@@ -1,26 +1,29 @@
 # X2 solution (instructor only)
 
-Reference fix: create `.github/instructions/python.instructions.md` with this content (the same file as `labs/_reference/python.instructions.md`; it is the file `start.patch` deletes, so `git apply -R labs/X2/start.patch` restores it):
+Reference files are in `labs/X2/reference/`. Copy them into place (learner picks Python or Java; both is fine):
 
-```text
----
-applyTo: "parts/**/*.py"
-description: "Python rules for intake, coding and audit"
----
-- Python 3.12. New or changed functions have full type hints.
-- One small pure function per law. Its docstring starts `<LAW-ID>: <the law in one sentence>`.
-- Records are the models in `claims_contract`. Do not pass raw dicts between functions.
-- Tests are pytest, in `parts/<part>/tests/`, named `test_<law id>_<what>`.
-  Expected values come from the law's Yes and No examples in `spec/ONTOLOGY.md`, never from running the code.
-- Run tests with `./lab test`. Do not fix lint or type findings outside the function you are changing.
-```
+| Reference file | Goes to |
+|---|---|
+| `reference/python.instructions.md` | `.github/instructions/python.instructions.md` |
+| `reference/java.instructions.md` | `.github/instructions/java.instructions.md` |
+| `reference/skills/run-and-explain-tests/SKILL.md` | `.github/skills/run-and-explain-tests/SKILL.md` |
+| `reference/hooks/test-after-edit.json` | `.github/hooks/test-after-edit.json` |
 
-Law-ID clause: the check accepts a concrete ID (`COD-3`) or the placeholder `LAW-ID`, because the reference file uses the placeholder.
+(`labs/_reference/python.instructions.md` is the same Python file. `git apply -R labs/X2/start.patch` restores both instruction files.)
 
-Plausible wrong fixes (each fails the check, with the line shown):
-- `applyTo: "src/**/*.py"` (no such path): clause 1 prints the dead glob.
-- Copying the stale habit `pytest src/` into the file, even inside a prohibition: clause 3.
-- Front matter missing its opening `---` (Copilot sometimes writes a code fence around the file): clause 1.
-- A tidy file with no law ID: clause 4.
+## Where each format is grounded (pinned docs)
 
-Not graded: prose quality, length, whether Copilot or the learner wrote it.
+- Instruction files: `corpus/vscode-docs/docs/agents/reference/custom-instructions-reference.md` (front matter, `applyTo`).
+- Project skill: `.github/skills/<name>/SKILL.md`; `name` (lowercase, numbers, hyphens, equal to the folder name, max 64) and `description` (max 1024) required. Source: `corpus/vscode-docs/docs/agents/reference/agent-skills-reference.md`.
+- Project hook: `.github/hooks/*.json`, `{ "version": 1, "hooks": { "postToolUse": [ { "type": "command", "bash": ..., "timeoutSec": ... } ] } }`, optional `matcher` regex on tool name (`edit`, `create`). Source: `corpus/github-docs/content/copilot/reference/hooks-reference.md` (sections "Hooks locations", "Command hooks", "postToolUse", "Matcher filtering"). The pinned VS Code `hooks-reference.md` is the legacy Local schema and defers to the GitHub reference for Copilot sessions. That GitHub reference documents Copilot CLI and the cloud agent; VS Code's own hooks page (`agent-customization/hooks.md`) is not pinned, so live firing in VS Code is an instructor demo. The check grades the file only.
+
+## Plausible wrong fixes (each fails with a one-line message)
+
+- `applyTo: "src/**/*.py"` (no such path): clause 1.
+- `pytest src/` in the Python file, even in a prohibition, or a bare `mvn` in the Java file: clause 3.
+- Front matter without the opening `---` (a code fence around the file): clause 1.
+- No law ID: clause 4.
+- Skill `name:` differs from the folder name, or no `description`: clause 5.
+- Hook with `"preToolUse"`, invalid JSON, or a command that is not `./lab test`: clause 6.
+
+Not graded: prose quality, length, whether Copilot or the learner wrote it, whether VS Code fires the hook.
