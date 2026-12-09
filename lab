@@ -1,9 +1,9 @@
 #!/bin/sh
-# lab: the one entry point. Usage: ./lab <setup|doctor|test|run|check|catchup|solution|budget>
+# lab: the one entry point. Usage: ./lab <setup|doctor|test|run|start|check|solution|budget>
 # POSIX sh only. LAB_DRY_RUN=1 prints the commands instead of running them.
 cd "$(dirname "$0")" || exit 1
 
-IDS="B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 F1 G1 S0 X1 X2"
+IDS="S0 B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 F1 G1 X1 X2"
 PY_MEMBERS="libs/contract-py parts/intake parts/coding parts/audit"
 
 usage() {
@@ -14,9 +14,9 @@ usage: lab <command>
   test             run all tests, offline
   run <stage> [flags]  run intake, coding, edits, adjudication or audit; flags go to the stage
   run pipeline     run all five over data/fixtures/claims.jsonl into out/
-  check <ID>       check one exercise (after wave 4)
-  catchup <ID>     jump to an exercise start state (after wave 4)
-  solution <ID>    show the reference solution (after wave 4)
+  start <ID> [--stash]  begin an exercise on a new branch (catchup is an alias)
+  check <ID|all>   check one exercise: prints PASS or FAIL with the first failing thing
+  solution <ID>    show the instructor solution
   budget           line-count budget (needs bun)
 USAGE
 }
@@ -123,8 +123,10 @@ known_id() {
   return 1
 }
 
-# Shared by check, catchup and solution.
-cmd_by_id() {
+# ---- lab packages: labs/<ID>/lab.json, start.patch, SOLUTION.md ----
+
+# Resolve <ID>; sets LAB_DIR. Exit codes: 2 unknown or not built yet.
+need_lab() {
   name=$1; id=$2
   [ -n "$id" ] || { echo "usage: lab $name <ID>" >&2; return 2; }
   if ! known_id "$id"; then
@@ -132,8 +134,162 @@ cmd_by_id() {
     echo "known IDs: $IDS" >&2
     return 2
   fi
-  echo "lab $name $id is not available yet: it arrives with wave 4." >&2
-  return 2
+  LAB_DIR=labs/$id
+  [ -f "$LAB_DIR/lab.json" ] || { echo "lab $id not built yet" >&2; return 2; }
+}
+
+# lj <ID> <field>: print a lab.json field, one item per line (lists) or the value. Parsed with python3 -I.
+lj() {
+  python3 -I -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+v = d.get(sys.argv[2])
+if v is None:
+    sys.exit(0)
+for x in (v if isinstance(v, list) else [v]):
+    print(x)
+' "labs/$1/lab.json" "$2"
+}
+
+# Branch to compare against when there is no "start <ID>" commit.
+base_ref() {
+  id=$1
+  b=$(git log --format=%H --grep="^start $id\$" -1 2>/dev/null)
+  if [ -n "$b" ]; then echo "$b"; return 0; fi
+  for ref in main master; do
+    if git rev-parse -q --verify "$ref" >/dev/null 2>&1; then
+      git merge-base HEAD "$ref" && return 0
+    fi
+  done
+  git rev-parse HEAD
+}
+
+# Files changed against <base>: committed, uncommitted and untracked (not ignored).
+changed_files() {
+  { git diff --name-only --relative "$1" -- .; git ls-files -o --exclude-standard; } 2>/dev/null | sort -u
+}
+
+cmd_start() {
+  need_lab start "$1" || return $?
+  id=$1; stash=0
+  [ "$2" = "--stash" ] && stash=1
+  if [ -n "$(git status --porcelain --untracked-files=no -- .)" ]; then
+    if [ "$stash" = 1 ]; then
+      git stash push -m "lab start $id" >/dev/null || return 1
+      echo "stashed your changes (git stash list; git stash pop to get them back)"
+    else
+      echo "start $id: you have uncommitted changes. Commit them, or run: ./lab start $id --stash" >&2
+      return 1
+    fi
+  fi
+  br="me/$id-$(date +%H%M)"
+  if git rev-parse -q --verify "refs/heads/$br" >/dev/null; then br="$br$(date +%S)"; fi
+  git checkout -q -b "$br" || return 1
+  patch=; prefix=$(git rev-parse --show-prefix)
+  plant=$(lj "$id" plant)
+  [ -n "$plant" ] && [ -f "labs/$id/$plant" ] && patch="labs/$id/$plant"
+  if [ -n "$patch" ]; then
+    # --directory handles a checkout where this folder is a subfolder of the repository.
+    git apply --index ${prefix:+--directory="${prefix%/}"} "$patch" || { echo "start $id: the patch does not apply to this tree" >&2; return 1; }
+    git diff --cached --quiet && { echo "start $id: the patch changed nothing" >&2; return 1; }
+  fi
+  git -c user.name="$(git config user.name || echo learner)" -c user.email="$(git config user.email || echo learner@example.invalid)" \
+    commit -q --allow-empty -m "start $id" || return 1
+  echo "on branch $br. Next: read labs/$id/LAB.md"
+}
+
+# Run one pytest target. A bare name (or glob) is a -k expression.
+run_pytest_target() {
+  t=$1
+  roots="libs/contract-py parts/intake parts/coding parts/audit tests/data acceptance"
+  case $t in
+    "-k "*) set -- -k "${t#-k }"; kexpr=1 ;;
+    *::*|*/*|*.py) set -- "$t"; kexpr=0 ;;
+    *) set -- -k "$(printf '%s' "$t" | tr -d '*')"; kexpr=1 ;;
+  esac
+  if [ "$kexpr" = 1 ]; then
+    # shellcheck disable=SC2086
+    env UV_OFFLINE=1 uv run --frozen pytest -q $roots "$@"
+  else
+    env UV_OFFLINE=1 uv run --frozen pytest -q "$@"
+  fi
+}
+
+# Run one maven target "module:Class".
+run_maven_target() {
+  mod=${1%%:*}; cls=${1#*:}
+  case $mod in */*) pl=$mod ;; *) pl=":$mod" ;; esac
+  # -am builds upstream modules, where the class does not exist, so a missing class must be caught here:
+  # delete stale reports first, then require a fresh report for the class.
+  find . -path '*/surefire-reports/*' -name "*$cls.*" -delete 2>/dev/null
+  ./mvnw -o -q -pl "$pl" -am -Dtest="$cls" -Dsurefire.failIfNoSpecifiedTests=false test || return 1
+  [ -n "$(find . -path '*/surefire-reports/*' -name "*$cls.txt" 2>/dev/null | head -n 1)" ] \
+    || { echo "no test class named $cls ran" >&2; return 1; }
+}
+
+# fail_check <ID> <what> [logfile]: print the tail of the log, then the one-line FAIL.
+fail_check() {
+  [ -n "$3" ] && tail -n 15 "$3" >&2
+  echo "FAIL $1: $2"
+  return 1
+}
+
+check_one() {
+  id=$1
+  need_lab check "$id" || return $?
+  log=$(mktemp) || return 1
+  trap 'rm -f "$log"' EXIT
+
+  base=$(base_ref "$id")
+  changed=$(changed_files "$base")
+
+  # 1. protected paths unchanged
+  for p in $(lj "$id" protected); do
+    hit=$(printf '%s\n' "$changed" | grep -E "^$(printf '%s' "${p%/}" | sed 's/[.[\*^$]/\\&/g')(/|\$)" | head -n 1)
+    [ -n "$hit" ] && { fail_check "$id" "protected path changed: $hit (undo it: git checkout $(printf '%s' "$base" | cut -c1-8) -- $hit)"; return 1; }
+  done
+
+  # 2. pytest targets
+  for t in $(lj "$id" pytest | tr ' ' '\037'); do
+    t=$(printf '%s' "$t" | tr '\037' ' ')
+    run_pytest_target "$t" >"$log" 2>&1 || { fail_check "$id" "pytest target not passing: $t" "$log"; return 1; }
+    grep -q "no tests ran\|deselected" "$log" && ! grep -q "passed" "$log" && { fail_check "$id" "pytest target matched no tests: $t" "$log"; return 1; }
+  done
+
+  # 3. maven targets
+  for t in $(lj "$id" maven); do
+    run_maven_target "$t" >"$log" 2>&1 || { fail_check "$id" "maven target not passing: $t" "$log"; return 1; }
+  done
+
+  # 4. size warning (not a failure)
+  max=$(lj "$id" max_files)
+  if [ -n "$max" ]; then
+    n=$(printf '%s\n' "$changed" | grep -v '^$' | grep -vc '^labs/')
+    [ "$n" -gt "$max" ] && echo "warning: $n files changed, this lab expects at most $max. Check the diff." >&2
+  fi
+  echo "PASS $id"
+}
+
+cmd_check() {
+  if [ "$1" = all ]; then
+    rc=0; ran=0
+    for f in labs/*/lab.json; do
+      [ -f "$f" ] || continue
+      d=$(basename "$(dirname "$f")")
+      known_id "$d" || continue
+      ran=1
+      (check_one "$d") || rc=1
+    done
+    [ "$ran" = 1 ] || { echo "no labs built yet" >&2; return 2; }
+    return $rc
+  fi
+  (check_one "$1")
+}
+
+cmd_solution() {
+  need_lab solution "$1" || return $?
+  [ -f "labs/$1/SOLUTION.md" ] || { echo "lab $1 has no SOLUTION.md" >&2; return 2; }
+  cat "labs/$1/SOLUTION.md"
 }
 
 cmd_budget() {
@@ -155,7 +311,9 @@ case $cmd in
       doctor) cmd_doctor ;;
       test) cmd_test ;;
       run) cmd_run "$@" ;;
-      check|catchup|solution) cmd_by_id "$cmd" "$1" ;;
+      start|catchup) cmd_start "$@" ;;
+      check) cmd_check "$@" ;;
+      solution) cmd_solution "$@" ;;
       budget) cmd_budget ;;
       *) echo "unknown command: $cmd" >&2; usage >&2; exit 2 ;;
     esac ;;

@@ -398,3 +398,23 @@ Unchanged by this design: product behaviour, the laws, the schemas, the data, th
   file" as hand work (a second capability in G1)?
 - **D9 Time.** No time box here is measured. How many lab minutes does the class day have? The core set above is
   sized from `SIMPLICITY-REVIEW.md`'s estimates (about 285 to 320 minutes), not from a run.
+
+## 6. Owner decisions 2026-12-09
+
+Recorded from the build brief. These settle the open items in §5 for the class and supersede earlier text in this file where they differ.
+
+- **Harness.** GitHub Copilot in VS Code. Learners use an Ubuntu VM, VS Code, and **Copilot Free only**, with the Python and Java extensions.
+- **Copilot Free limits.** There is no cloud coding agent, no Copilot code review, and no github.com issue-to-agent. Chat and agent requests are scarce, so each lab is budgeted at 3 or fewer. Agent mode, Ask, inline chat, custom instructions, prompt files and custom agents in VS Code are assumed available. Every Copilot prompt also ships as paste text (`labs/COPILOT-PASTE.md` and each `LAB.md`), and every lab is finishable without a correct Copilot answer.
+- **Lab set.** All 17 labs are built: S0, B1 to B12, F1, G1, X1, X2.
+- **Done-check.** No hashed acceptance archive. The done-check is `./lab check <ID>`, driven by `labs/<ID>/lab.json`.
+- **Reusable moves.** Prompt files (`explain-law`, `law-test`) and the `law-keeper` custom agent, with paste twins. Skills are not shipped.
+
+What this cuts:
+
+| Cut | Where it was | Replacement |
+|---|---|---|
+| Cloud agent track of G1 (issue to cloud agent, review its pull request) | §2.1 file 10 and 11, D6, `LABS.md` G1 | G1 is built locally in agent mode from the same spec; the issue text is a paste prompt |
+| Copilot code review on your own fix | `LABS.md` B7 | chat review of the diff with a paste prompt (the `law-keeper` text in `labs/COPILOT-PASTE.md`) |
+| `.github/workflows/copilot-setup-steps.yml` | §2.1 file 10 | none; not shipped, and no lab refers to it |
+| `.github/ISSUE_TEMPLATE/appeals-service.md` | §2.1 file 11 | none |
+| Skills `explain-law` and `law-test` (§2.1 files 6 and 7) | §2.1 | prompt files of the same names plus paste text |
