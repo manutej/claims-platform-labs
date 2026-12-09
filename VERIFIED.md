@@ -119,3 +119,31 @@ Not verified, and open:
 - Re-review should-fix 2 to 7 (stray `out/plan-APL-2027-0002/`, `zz-retired` date vs claim 109, stale citations at `ONTOLOGY.md:88,164,400`, W3-F-10..12, `units-ceiling` thin) carry to wave 5. `DATA.md` member count corrected (34 at 50000).
 - Two verifiers' broad greps touched `spec/MUTATIONS.md`; both report using none of it.
 - Owner rulings R-21 and R-25 still open.
+
+## Wave 4/5: all 17 lab packages (build cells, then a fresh verifier)
+
+Fresh verifier (built none of the labs), throwaway copy of HEAD 1e5ec6c, offline: for each lab `./lab start <ID>`, `./lab check <ID>`
+(expect FAIL), apply the reference fix from SOLUTION.md, `./lab check <ID>` (expect PASS). Result: **17 of 17** as expected
+(16 FAIL then PASS; S0 has no plant and passes). About 40 s per lab. Earlier, X2 was also run end to end by the orchestrator.
+
+| Lab | First failure on the start state |
+|---|---|
+| B1 | test_cod1_seventh_character_and_placeholder_preserved |
+| B2 | test_cod3_validity_follows_date_of_service |
+| B3 | test_cod3_single_release_form |
+| B4 | test_cod2_header_codes_are_not_billable |
+| B5 | test_cod5_age_boundaries_and_leap_day |
+| B6 | test_int2_duplicate_key_includes_modifier_and_provider |
+| B7 | test_g4_canary_values_never_reach_logs |
+| B8, B10, B12 | test_p2_control_totals |
+| B9, B11 | test_p3_replay_matches_golden |
+| F1 | acceptance/test_coding.py (7 failed) |
+| G1 | acceptance/test_appeals.py (APL-1, APL-3) |
+| X1 | check_x1 clause 4 (format) |
+| X2 | python.instructions.md missing |
+
+Not verified, and open:
+- No literal first-time-learner run on the class VM with Copilot Free; no Copilot output captured (G1 law-keeper run is hand-written; B10's review is a prediction).
+- Wrong fixes not caught: B3 cache clear, B6 billing NPI in key; X1 behaviour-changing tidy not tried. B4's learner test was not seen red by the verifier.
+- Answers are in the repo (`labs/*/SOLUTION.md`, `labs/_reference/`); a learner export is being built.
+- F1 SOLUTION.md apply step corrected after the verifier found it deleted the guard test.

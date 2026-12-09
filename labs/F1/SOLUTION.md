@@ -7,7 +7,7 @@ Reference fix = the reverse of `start.patch` for the product files (HEAD has it)
 - `parts/coding/src/claims_coding/validate.py`: `validate_dx(code, dos, registry)`: no release -> `COD-3`; billable in the release in force -> `None`; billable in another release -> `COD-3`; else `COD-2`.
 - `parts/coding/src/claims_coding/cli.py`: pass the registry through; `coding.release_id = release.id`; release from the earliest line DOS.
 
-Apply it in a scratch copy of the start state: `git diff -R <start commit> HEAD -- parts/coding data/icd10cm/releases.json` on the course repository.
+To see the reference solution on a learner branch (after `./lab start F1`): `git apply -R labs/F1/start.patch`, then `git checkout HEAD -- acceptance/test_f1_old_claims.py` (the reverse patch also deletes the guard test, which the check protects). Then `./lab check F1` passes.
 Size: about 40 added lines.
 
 ## Plausible wrong fixes
