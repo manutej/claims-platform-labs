@@ -91,3 +91,15 @@ Python tests and all three Java tests.
 - Plant P7, `parts/edits/src/main/java/lab/claims/edits/EditsCli.java`: a line that contains `ZZM` also prints its
   content to stderr. Red: `G-4: claim content ZZM000000010 reached the edits log`. Reverted and confirmed with `cmp`;
   rerun green (1 run, 0 failures).
+
+## Addendum: G-1 Python source scan (verifier finding)
+
+- Test: `acceptance/test_global.py::test_g1_no_python_product_source_reads_the_clock`. It scans every `*.py` under
+  `parts/*/src` and `libs/contract-py/src` for `.today(`, `.now(`, `.utcnow(`, `time.time(`, `time.time_ns(` and
+  `time.monotonic(`, module level included. It is the Python half of the W3-4 source scan.
+- Command: `.venv/bin/python -m pytest acceptance/test_global.py -k g1_no_python`. Unplanted: 1 passed.
+- Plant P8, `parts/coding/src/claims_coding/age.py`, appended at module level: `_BOOT_DAY = date.today()`, which never
+  reaches output. Red: `G-1: Python product source reads the system clock: [...age.py:46: _BOOT_DAY = _date.today()...]`.
+  Reverted and confirmed with `cmp`. Rerun green.
+- Full file after the addition: 7 passed (G-3 x3, G-1, G-4, G-5 and this scan). mypy --strict clean.
+- The plant was made in a scratch copy, not the shared tree.

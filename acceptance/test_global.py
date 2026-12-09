@@ -365,3 +365,20 @@ def test_g5_two_runs_are_byte_identical(tmp_path: Path) -> None:
     assert _in_order(intake_ids, input_ids), "G-5: intake output is not in input order"
     assert coding_ids, "G-5: coding emitted no claims, so the two-run check proves nothing"
     assert _in_order(coding_ids, intake_ids), "G-5: coding output is not in the order of its input"
+
+
+# G-1 source half (W3-4): no Python product source reads the clock. A date.today() at module level that never reaches
+# output would pass every output test, so the scan covers every line of the product sources, not only the output path.
+CLOCK_READ_PY = re.compile(r"\.(today|now|utcnow)\(|\btime\.(time|time_ns|monotonic)\(")
+
+
+def test_g1_no_python_product_source_reads_the_clock() -> None:
+    reads: list[str] = []
+    roots = sorted((REPO / "parts").glob("*/src")) + [REPO / "libs" / "contract-py" / "src"]
+    for root in roots:
+        for path in sorted(root.rglob("*.py")):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+                if CLOCK_READ_PY.search(line):
+                    reads.append(f"{path.relative_to(REPO)}:{number}: {line.strip()}")
+    assert roots, "G-1: no Python product source roots found"
+    assert not reads, f"G-1: Python product source reads the system clock: {reads}"
