@@ -80,3 +80,14 @@ Python tests and all three Java tests.
 6. **Commit.** The test files were committed by another cell's WIP snapshot `f6dad78`, not by this cell. Owner to
    decide whether that snapshot stays.
 7. **Ruff.** `acceptance/test_global.py:207` (`FLY002`) is in the G-3 self-test written in wave 1. Not changed here.
+
+## Addendum: G-4 canary for EditsCli (ruling W3-4, item 4)
+
+- Test: `parts/edits/src/test/java/lab/claims/edits/G4LogCanaryTest.java`, `canaryAbsentFromLogs`. Same pattern as the
+  adjudication test: `coded-claim.01` as line 1, the same record cut off after its member ID as line 2, canaries are
+  the member ID, DOB, raw diagnosis and billing NPI. Expected: exit 1, the log names `input line 2`, no canary in the log.
+- Command: `./mvnw -o -B -pl parts/edits -am test -Dtest='G4LogCanaryTest' -Dsurefire.failIfNoSpecifiedTests=false`
+- Unplanted: 1 run, 0 failures. The plant (P7) was applied in a scratch copy, not the shared tree.
+- Plant P7, `parts/edits/src/main/java/lab/claims/edits/EditsCli.java`: a line that contains `ZZM` also prints its
+  content to stderr. Red: `G-4: claim content ZZM000000010 reached the edits log`. Reverted and confirmed with `cmp`;
+  rerun green (1 run, 0 failures).
