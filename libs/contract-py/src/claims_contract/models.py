@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StrictStr,
+    field_validator,
+    model_validator,
+)
 
 Text = Annotated[StrictStr, Field(min_length=1)]
 Date = Annotated[StrictStr, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]  # CON-2: YYYY-MM-DD

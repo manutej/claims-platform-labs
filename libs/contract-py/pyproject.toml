@@ -7,3 +7,6 @@ dependencies = ["pydantic==2.14.4"]
 [build-system]
 requires = ["uv_build==0.13.13"]
 build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 120
