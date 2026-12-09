@@ -1,0 +1,10 @@
+diff --git a/parts/coding/src/claims_coding/normalize.py b/parts/coding/src/claims_coding/normalize.py
+index d76cbcb..52c99f0 100644
+--- a/parts/coding/src/claims_coding/normalize.py
++++ b/parts/coding/src/claims_coding/normalize.py
+@@ -9,4 +9,4 @@ def normalize(raw: str) -> str:
+     A placeholder ``X`` and a 7th character are data and stay. A result outside 3 to 7 characters
+     is returned as is: it is billable in no release, so COD-2 refuses it.
+     """
+-    return raw.strip().upper().replace(".", "", 1)
++    return raw.strip().upper().replace(".", "", 1)[:6]
