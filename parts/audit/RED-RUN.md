@@ -61,3 +61,41 @@ providers as in ONTOLOGY AUD-1 and AUD-2 Yes examples.
    `data/expected/adjudicated.jsonl` is produced in wave 3 and does not exist yet.
 10. **AUD-2 No example** (`{"rule":"units-ceiling","score":0.91}`) is checked against `audited-claim.schema.json`, which the
     contract already defines. That part of the test is contract-only; the test is red because of the missing CLI.
+
+## Post-rulings (spec/WAVE2-RULINGS.md, commit a25a69b)
+
+Revision: `a25a69b` (rulings final). The ASK list above is superseded by R-25 to R-34 and R-40; the rulings are cited in
+the test comments. Uncommitted.
+
+Changes to the tests: `--plan data/plan` on every run (R-1, R-26); column-two lines are column2 membership in any row,
+dates ignored (R-25); the second seeded provider 1900000051 with five one-line XS claims, flagged (R-25, R-28); exact
+finding and placement on every record, with no other finding anywhere (R-30, R-31); 8 of 10 fires, 7 of 9 does not,
+ZZ310 claims added without changing evidence (R-27); 4 of 4 does not fire (R-28); the units-ceiling twins: two claims
+and one claim with three denied lines, no finding (R-29); ZZ310 fixture at 7 units on one line (R-40); smoke test with
+`--plan`, golden first record, empty second findings (R-33).
+
+Commands and counts (`UV_OFFLINE=1`, `uv run --frozen`):
+
+| Command | Collected | Passed | Failed | Skipped |
+|---|---:|---:|---:|---:|
+| `pytest parts/audit -q -rA` | 2 | 1 | 1 | 0 |
+| `pytest acceptance/test_audit.py -q -rA` | 2 | 0 | 2 | 0 |
+| `pytest parts/audit acceptance/test_audit.py -q` | 4 | 1 | 3 | 0 |
+
+`mypy --strict` and `ruff check` / `ruff format --check` clean on both files.
+
+Failure reasons, one per test:
+- `acceptance/test_audit.py::test_aud1_seeded_fires_twin_does_not`: `AssertionError: AUD-1: the claims-audit console script does not exist yet (ARCHITECTURE.md §4)`
+- `acceptance/test_audit.py::test_aud2_findings_carry_law_and_sorted_evidence`: `AssertionError: AUD-2: the claims-audit console script does not exist yet (ARCHITECTURE.md §4)`
+- `parts/audit/tests/test_audit_cli_smoke.py::test_claims_audit_runs_on_fixture_slice_and_exits_zero`: `AssertionError: claims-audit console script does not exist yet (ARCHITECTURE.md §4); ...`
+
+Value assertions, checked against a throwaway echo stub outside the repository (no findings, not committed). Each
+fails with the ruling's expected value, so each is reachable:
+- Seeded provider, R-31 and R-30: `findings on CLM-2026-000301 are [], expected [{rule bypass-saturation, law EDT-2, evidence: the six seeded IDs sorted}]`.
+- Provider 1900000051, R-25: same shape, five IDs.
+- Denominator and threshold, R-27: `findings on CLM-2026-000331 are [], expected [...]` (the eight B claims).
+- AUD-2 Yes, R-30: `findings on CLM-2026-000188 are [], expected [{rule units-ceiling, law EDT-3, the three IDs}]`.
+- Units twins, R-29 (two claims; one claim of three lines): passed against the stub, as correct for a negative case.
+  These cases are red now only because the script is missing. Against a stub that flagged them they would fail.
+
+ASK: none raised. No ruling conflicts with a test or with the data.

@@ -13,9 +13,11 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 class HttpMainSmokeTest {
+    // R-18 (spec/WAVE2-RULINGS.md): HttpMain.start(Path planDir, int port) returns a started server.
     // ARCHITECTURE.md §4: adjudication ships HttpMain on com.sun.net.httpserver. POST /v1/adjudicate takes one
     // edited-claim record and returns one adjudicated record, calling the same function the CLI calls.
     // Input: contracts/examples/edited-claim.01.json. Expected body: contracts/examples/adjudicated-claim.01.json,
@@ -25,8 +27,8 @@ class HttpMainSmokeTest {
     @Test
     void startsOnAFreePortAndAnswersOneRequest() throws Exception {
         Class<?> type = AdjSupport.loadOrFail("lab.claims.adjudication.HttpMain");
-        Method start = AdjSupport.methodOrFail(type, "start", String.class, int.class);
-        Object started = start.invoke(null, AdjSupport.planDir().toString(), 0);
+        Method start = AdjSupport.methodOrFail(type, "start", Path.class, int.class);
+        Object started = start.invoke(null, AdjSupport.planDir(), 0);
         if (!(started instanceof HttpServer server)) {
             fail("HttpMain.start must return a com.sun.net.httpserver.HttpServer");
             return;

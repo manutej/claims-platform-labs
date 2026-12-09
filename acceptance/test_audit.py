@@ -1,21 +1,17 @@
-"""Acceptance tests for the audit part: AUD-1 and AUD-2 (spec/ONTOLOGY.md).
+"""Acceptance tests for the audit part: AUD-1 and AUD-2 (spec/ONTOLOGY.md, as amended by spec/WAVE2-RULINGS.md).
 
 Written from the laws' statements and Yes/No examples, plus hand-written adjudicated records built from the same
-examples and from data/plan/ (ptp_pairs.csv, fee_schedule.csv, unit_limits.csv, reason_codes.csv). Each expected value
-carries its source in a comment.
+examples and from data/plan/. Each expected value carries its source in a comment: a law ID with its Yes/No example,
+a data file:line, or a ruling (R-n).
 
-Entry point the spec does not name: the `claims-audit` console script (ARCHITECTURE.md §4). It reads adjudicated-claim
-JSONL on stdin and writes audited-claim JSONL on stdout, one output record per input record; findings go in each
-record's audit.findings (CON-3). The script is looked up in the interpreter's bin directory, and a missing one is an
-assertion failure, not an import error.
+Entry point (R-1, R-26, R-32): `claims-audit --plan data/plan` reads adjudicated-claim JSONL on stdin and writes
+audited-claim JSONL on stdout, one output record per input record, in input order. Findings are written identically
+on every claim in their evidence and on no other claim (R-30). The script is looked up in the interpreter's bin
+directory; a missing one is an assertion failure, not an import error.
 
-ASK (AUD-1 "column-two lines", DATA.md §7.11 item 3; see parts/audit/RED-RUN.md). The law text does not define
-"column-two line", and no contract field carries pair membership. Three readings are open: (A) any code that is column
-two of any pair, partner present or not (DATA.md §7.8); (B) a column-two line whose column-one partner is in the batch;
-(C) a line denied as a column-two edit (EDT-1 or EDT-2). The fixture below puts every column-two line in a claim with
-its column-one partner, under the pair ZZ120,ZZ121 (indicator 0), with the column-two line denied. On that fixture all
-three readings pick the same lines, so the assertions here hold on each. The 80 percent denominator and the 5-claim
-threshold boundary are not asserted: the fixture's counts (6 of 6, 1 of 6) do not depend on either.
+Column-two lines (R-25): a line whose procedure is in the column2 column of ptp_pairs.csv, in any row, whatever the
+pair's dates and whether or not its partner was billed. Fires (R-27): B >= 5 and 100*B >= 80*N, N the claims with a
+column-two line, B those with a bypass modifier on one.
 """
 
 from __future__ import annotations
@@ -31,23 +27,28 @@ import jsonschema  # type: ignore[import-untyped]  # no types-jsonschema in the 
 
 REPO = Path(__file__).resolve().parent.parent
 CONTRACTS = REPO / "contracts"
+PLAN = REPO / "data" / "plan"
 AUDIT_SRC = REPO / "parts" / "audit" / "src" / "claims_audit"
 AUDIT_CLI = "claims-audit"
 
 # providers.jsonl audit pair (DATA.md §3, §5): 1900000028 is the seeded provider, 1900000036 its twin (ONTOLOGY AUD-1).
 SEEDED_NPI = "1900000028"
 TWIN_NPI = "1900000036"
-UNITS_NPI = "1900000028"
+# providers.jsonl:5 and R-25: the second seeded provider.
+SECOND_SEEDED_NPI = "1900000051"
 
-MEMBER_ID = "ZZM000000010"  # shape ZZM + 9 digits (contracts/adjudicated-claim.schema.json member pattern)
+MEMBER_ID = "ZZM000000010"  # shape ZZM + 9 digits (adjudicated-claim.schema.json member pattern)
 DOB = "1950-07-07"  # contracts/examples/adjudicated-claim.02.json
-RELEASE = "icd10cm-fy2027"  # contracts/examples/adjudicated-claim.02.json (DOS 2026-11-06 is in FY2027, ONTOLOGY COD-3)
-DOS = "2026-11-06"  # contracts/examples/adjudicated-claim.02.json
+RELEASE = "icd10cm-fy2027"  # contracts/examples/adjudicated-claim.02.json
+DOS = "2026-11-06"  # contracts/examples/adjudicated-claim.02.json; inside FY2027 (ONTOLOGY COD-3)
 RECEIVED = "2026-11-21"  # contracts/examples/adjudicated-claim.02.json
 COLUMN_ONE_FEE = 18500  # data/plan/fee_schedule.csv:67 (ZZ120, nonfacility, 2025-10-01)
 COLUMN_TWO_FEE = 20400  # data/plan/fee_schedule.csv:69 (ZZ121, nonfacility, 2025-10-01)
 ZZ310_FEE = 18600  # data/plan/fee_schedule.csv:111 (ZZ310, nonfacility, 2025-10-01); billed = fee * units
-ZZ310_UNITS = 4  # 3 claims x 4 units = 12 summed over the member, code and DOS; limit 6 (unit_limits.csv:21)
+ZZ310_UNITS = 7  # R-40: one line of 7 units is over the limit of 6 (data/plan/unit_limits.csv:21) on its own
+PLACEHOLDER_BILLED = (
+    10000  # hand-written amount for lines that nothing denies; no fee is asserted
+)
 
 
 def _schema(name: str) -> dict[str, Any]:
@@ -67,12 +68,21 @@ def _canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+def _ids(start: int, count: int) -> list[str]:
+    return [f"CLM-2026-{start + i:06d}" for i in range(count)]
+
+
 def _line(
-    number: int, procedure: str, modifiers: list[str], units: int, billed_cents: int
+    number: int,
+    procedure: str,
+    modifiers: list[str],
+    units: int,
+    billed_cents: int,
+    dos: str,
 ) -> dict[str, Any]:
     return {
         "line": number,
-        "dos": DOS,
+        "dos": dos,
         "pos": "11",  # POS 11 is nonfacility (data/plan/pos_rate_class.csv)
         "procedure": procedure,
         "modifiers": modifiers,
@@ -107,8 +117,8 @@ def _pair_claim(claim_id: str, npi: str, modifiers: list[str]) -> dict[str, Any]
     law, reason = ("EDT-2", "PLAN-111") if modifiers else ("EDT-1", "PLAN-110")
     record = _header(claim_id, npi)
     record["lines"] = [
-        _line(1, "ZZ120", [], 1, COLUMN_ONE_FEE),
-        _line(2, "ZZ121", modifiers, 1, COLUMN_TWO_FEE),
+        _line(1, "ZZ120", [], 1, COLUMN_ONE_FEE, DOS),
+        _line(2, "ZZ121", modifiers, 1, COLUMN_TWO_FEE, DOS),
     ]
     record["edits"] = {
         "tables_version": "plan-2026.4",  # contracts/examples/adjudicated-claim.02.json
@@ -144,21 +154,56 @@ def _pair_claim(claim_id: str, npi: str, modifiers: list[str]) -> dict[str, Any]
     return record
 
 
-def _units_claim(claim_id: str, npi: str) -> dict[str, Any]:
-    # ZZ310: unit limit 6, adjudication indicator 3 (data/plan/unit_limits.csv:21), so units are summed over the
-    # member, code and DOS. Each of the three claims carries 4 units on the same member and DOS: 12 > 6, so every
-    # line is denied EDT-3 / PLAN-112 (ONTOLOGY EDT-3 No: "all three denied with EDT-3").
-    billed = ZZ310_FEE * ZZ310_UNITS
+def _single_claim(
+    claim_id: str,
+    npi: str,
+    procedure: str,
+    dos: str,
+    modifiers: list[str],
+    units: int = 1,
+) -> dict[str, Any]:
+    # One line that nothing denies (edits pass). Used for column-two codes whose partner is not billed (R-25) and
+    # for ZZ310 claims of one unit (limit 6, unit_limits.csv:21), which no edit denies.
     record = _header(claim_id, npi)
-    record["lines"] = [_line(1, "ZZ310", [], ZZ310_UNITS, billed)]
+    record["lines"] = [_line(1, procedure, modifiers, units, PLACEHOLDER_BILLED, dos)]
     record["edits"] = {
         "tables_version": "plan-2026.4",
-        "lines": [{"line": 1, "status": "deny", "law": "EDT-3", "reason": "PLAN-112"}],
+        "lines": [{"line": 1, "status": "pass"}],
     }
     record["adjudication"] = {
         "lines": [
             {
                 "line": 1,
+                "allowed_cents": PLACEHOLDER_BILLED,
+                "paid_cents": PLACEHOLDER_BILLED,
+                "adjustments": [],
+            }
+        ]
+    }
+    return record
+
+
+def _units_claim(
+    claim_id: str, npi: str, dos: str = DOS, lines: int = 1, units: int = ZZ310_UNITS
+) -> dict[str, Any]:
+    # ZZ310 over its limit on one claim (unit_limits.csv:21, adjudication indicator 3). Under R-17 every edit looks at
+    # one claim, so each line over the limit within this claim is denied EDT-3 / PLAN-112 (ONTOLOGY EDT-3 Yes/No).
+    billed = ZZ310_FEE * units  # fee_schedule.csv:111 times units
+    record = _header(claim_id, npi)
+    record["lines"] = [
+        _line(n, "ZZ310", [], units, billed, dos) for n in range(1, lines + 1)
+    ]
+    record["edits"] = {
+        "tables_version": "plan-2026.4",
+        "lines": [
+            {"line": n, "status": "deny", "law": "EDT-3", "reason": "PLAN-112"}
+            for n in range(1, lines + 1)
+        ],
+    }
+    record["adjudication"] = {
+        "lines": [
+            {
+                "line": n,
                 "allowed_cents": 0,
                 "paid_cents": 0,
                 "adjustments": [
@@ -171,6 +216,7 @@ def _units_claim(claim_id: str, npi: str) -> dict[str, Any]:
                 ],
                 "denial": {"law": "EDT-3", "reason": "PLAN-112"},
             }
+            for n in range(1, lines + 1)
         ]
     }
     return record
@@ -186,8 +232,9 @@ def _cli(law: str) -> Path:
 
 def _run_audit(law: str, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     stdin = "".join(_canonical(record) + "\n" for record in records)
+    command = [str(_cli(law)), "--plan", str(PLAN)]  # R-1, R-26
     done = subprocess.run(
-        [str(_cli(law))], input=stdin.encode("utf-8"), capture_output=True, check=False
+        command, input=stdin.encode("utf-8"), capture_output=True, check=False
     )
     assert done.returncode == 0, (
         f"{law}: {AUDIT_CLI} exited {done.returncode}: {done.stderr.decode('utf-8', 'replace')[:300]}"
@@ -203,15 +250,6 @@ def _run_audit(law: str, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def _findings(records: list[dict[str, Any]], rule: str) -> list[dict[str, Any]]:
-    return [
-        finding
-        for record in records
-        for finding in record.get("audit", {}).get("findings", [])
-        if finding.get("rule") == rule
-    ]
-
-
 def _assert_valid_inputs(law: str, records: list[dict[str, Any]]) -> None:
     # The hand-written input must itself be a valid adjudicated record (CON-1); a failure here is a fixture bug.
     schema = _schema("adjudicated-claim")
@@ -222,39 +260,139 @@ def _assert_valid_inputs(law: str, records: list[dict[str, Any]]) -> None:
         )
 
 
-def test_aud1_seeded_fires_twin_does_not() -> None:
+def _assert_placement(
+    law: str,
+    out: list[dict[str, Any]],
+    inputs: list[dict[str, Any]],
+    expected: dict[str, list[dict[str, Any]]],
+) -> None:
+    # R-30: a finding is written identically on every claim in its evidence and on no other claim.
+    # Every other record must carry "audit":{"findings":[]}. Also: audit changes no amount (AUD-2 Law).
+    audited = _schema("audited-claim")
+    inputs_by_id = {record["claim_id"]: record for record in inputs}
+    assert [record["claim_id"] for record in out] == [
+        record["claim_id"] for record in inputs
+    ], f"{law}: output claim order differs from input order (G-5)"
+    for record in out:
+        errors = _errors(audited, record)
+        assert not errors, (
+            f"{law}: output {record['claim_id']} fails audited-claim.schema.json: {errors[:3]}"
+        )
+        claim_id = record["claim_id"]
+        assert record["audit"]["findings"] == expected.get(claim_id, []), (
+            f"{law}: findings on {claim_id} are {record['audit']['findings']}, expected {expected.get(claim_id, [])} (R-30)"
+        )
+        assert record["adjudication"] == inputs_by_id[claim_id]["adjudication"], (
+            f"{law}: audit changed the adjudication (amounts) of {claim_id} (AUD-2 Law)"
+        )
+
+
+def _saturation(evidence: list[str]) -> dict[str, Any]:
+    # R-31: bypass-saturation evidence is the B claims, sorted; law EDT-2.
+    return {"rule": "bypass-saturation", "law": "EDT-2", "evidence": sorted(evidence)}
+
+
+def _pair_saturation(
+    claim_ids: list[str], npi: str, bypass_count: int
+) -> list[dict[str, Any]]:
+    # The first bypass_count claims carry XS on the column-two line; the rest carry none (each is still a claim with a
+    # column-two line, so it counts in N).
+    return [
+        _pair_claim(cid, npi, ["XS"] if i < bypass_count else [])
+        for i, cid in enumerate(claim_ids)
+    ]
+
+
+def _check_seeded_and_twin() -> None:
     # AUD-1 Yes: provider 1900000028 (6 of 6 column-two lines with XS): flagged.
     # AUD-1 No: twin provider 1900000036 (same claims, 1 of 6 with XS): not flagged.
-    # AUD-1 Law: the bypass-saturation rule reads contract fields only; no rule may read data/fixtures/labels.jsonl.
-    seeded_ids = [f"CLM-2026-{301 + i:06d}" for i in range(6)]
-    twin_ids = [f"CLM-2026-{311 + i:06d}" for i in range(6)]
-    seeded = [_pair_claim(claim_id, SEEDED_NPI, ["XS"]) for claim_id in seeded_ids]
-    twin = [
-        _pair_claim(claim_id, TWIN_NPI, ["XS"] if i == 0 else [])
-        for i, claim_id in enumerate(twin_ids)
-    ]
+    # R-31: the seeded finding is exactly {rule, law EDT-2, the six seeded IDs sorted}; R-30: on those six and nowhere else.
+    seeded_ids = _ids(301, 6)
+    twin_ids = _ids(311, 6)
+    seeded = _pair_saturation(seeded_ids, SEEDED_NPI, 6)
+    twin = _pair_saturation(twin_ids, TWIN_NPI, 1)
     inputs = seeded + twin
     _assert_valid_inputs("AUD-1", inputs)
-
     out = _run_audit("AUD-1", inputs)
-    hits = _findings(out, "bypass-saturation")
-    seeded_flagged = any(
-        bool(finding.get("evidence")) and set(finding["evidence"]) <= set(seeded_ids)
-        for finding in hits
-    )
-    twin_flagged = any(
-        set(finding.get("evidence", [])) & set(twin_ids) for finding in hits
-    )
-    assert seeded_flagged, (
-        "AUD-1: provider 1900000028 (6 of 6 column-two lines with XS) is not flagged by bypass-saturation"
-    )
-    assert not twin_flagged, (
-        "AUD-1: twin provider 1900000036 (1 of 6 column-two lines with XS) is flagged by bypass-saturation"
-    )
+    expected = {cid: [_saturation(seeded_ids)] for cid in seeded_ids}
+    _assert_placement("AUD-1", out, inputs, expected)
+
+
+def _check_second_seeded_r25() -> None:
+    # R-25: provider 1900000051, five one-line claims that nothing denies, each carrying XS. Their codes are column two
+    # of pairs that are not active on their dates, and reading A counts them regardless.
+    # Fixture shapes: ZZ221 2025-11-27, ZZ151 2026-01-16, ZZ300 2026-01-20, ZZ131 2026-10-02, ZZ141 2026-10-21.
+    # R-28: 5 of 5 fires.
+    specs = [
+        ("ZZ221", "2025-11-27"),
+        ("ZZ151", "2026-01-16"),
+        ("ZZ300", "2026-01-20"),
+        ("ZZ131", "2026-10-02"),
+        ("ZZ141", "2026-10-21"),
+    ]
+    ids = _ids(321, len(specs))
+    inputs = [
+        _single_claim(cid, SECOND_SEEDED_NPI, code, dos, ["XS"])
+        for cid, (code, dos) in zip(ids, specs)
+    ]
+    _assert_valid_inputs("AUD-1", inputs)
+    out = _run_audit("AUD-1", inputs)
+    _assert_placement("AUD-1", out, inputs, {cid: [_saturation(ids)] for cid in ids})
+
+
+def _check_denominator_and_threshold() -> None:
+    # R-27: 8 of 10 is flagged (100*8 >= 80*10, inclusive); 7 of 9 is not (700 < 720).
+    # Evidence is the B claims only; the three ZZ310 claims (no column-two line, R-27) are added and not in it.
+    eight_ids = _ids(331, 10)
+    eight = _pair_saturation(eight_ids, SEEDED_NPI, 8)
+    zz310_ids = _ids(350, 3)
+    zz310 = [_single_claim(cid, SEEDED_NPI, "ZZ310", DOS, [], 1) for cid in zz310_ids]
+    inputs = eight + zz310
+    _assert_valid_inputs("AUD-1", inputs)
+    out = _run_audit("AUD-1", inputs)
+    expected = {cid: [_saturation(eight_ids[:8])] for cid in eight_ids[:8]}
+    _assert_placement("AUD-1", out, inputs, expected)
+
+    seven_ids = _ids(341, 9)
+    seven = _pair_saturation(seven_ids, TWIN_NPI, 7)
+    _assert_valid_inputs("AUD-1", seven)
+    out7 = _run_audit("AUD-1", seven)
+    _assert_placement("AUD-1", out7, seven, {})
+
+    # R-28: "at least 5" is B. 4 of 4 is not flagged (B = 4).
+    four_ids = _ids(361, 4)
+    four = _pair_saturation(four_ids, TWIN_NPI, 4)
+    _assert_valid_inputs("AUD-1", four)
+    out4 = _run_audit("AUD-1", four)
+    _assert_placement("AUD-1", out4, four, {})
+
+
+def _check_units_twins() -> None:
+    # ONTOLOGY AUD-1 No and R-29: units-ceiling counts claims, not lines. Two claims denied EDT-3 for ZZ310: not flagged.
+    # One claim with three denied ZZ310 lines of 4 units each (R-40's per-claim rule, sum 12 > 6): no finding either.
+    two_ids = _ids(371, 2)
+    two = [_units_claim(cid, TWIN_NPI) for cid in two_ids]
+    _assert_valid_inputs("AUD-1", two)
+    out = _run_audit("AUD-1", two)
+    _assert_placement("AUD-1", out, two, {})
+
+    one = [_units_claim("CLM-2026-000373", TWIN_NPI, lines=3, units=4)]
+    _assert_valid_inputs("AUD-1", one)
+    out1 = _run_audit("AUD-1", one)
+    _assert_placement("AUD-1", out1, one, {})
+
+
+def test_aud1_seeded_fires_twin_does_not() -> None:
+    # AUD-1 Law: each audit rule reads only contract fields of the adjudicated records, plus ptp_pairs.csv and
+    # bypass_modifiers.csv (R-26). No rule may read data/fixtures/labels.jsonl.
+    _check_seeded_and_twin()
+    _check_second_seeded_r25()
+    _check_denominator_and_threshold()
+    _check_units_twins()
 
     rules = AUDIT_SRC / "rules.py"
     assert rules.is_file(), (
-        "AUD-1: claims_audit/rules.py does not exist yet (ARCHITECTURE.md §6)"
+        "AUD-1: claims_audit/rules.py does not exist yet (ARCHITECTURE.md §6, R-32)"
     )
     for path in sorted(AUDIT_SRC.rglob("*.py")):
         assert "labels.jsonl" not in path.read_text(encoding="utf-8"), (
@@ -267,40 +405,28 @@ def test_aud2_findings_carry_law_and_sorted_evidence() -> None:
     # Audit changes no amount.
     # AUD-2 Yes: {"rule": "units-ceiling", "law": "EDT-3", "evidence": ["CLM-2026-000188", "CLM-2026-000190",
     #            "CLM-2026-000197"]}
-    # AUD-2 No: {"rule": "units-ceiling", "score": 0.91} (no law, no evidence: refused).
-    # AUD-1 Law: units-ceiling is a provider with 3 or more EDT-3 denials for one code, so exactly three fires.
-    evidence_yes = ["CLM-2026-000188", "CLM-2026-000190", "CLM-2026-000197"]
-    inputs = [_units_claim(claim_id, UNITS_NPI) for claim_id in evidence_yes]
+    # AUD-2 No: {"rule": "units-ceiling", "score": 0.91} (no law, no evidence: refused by the contract).
+    # AUD-1 Law: units-ceiling fires at 3 or more claims; exactly three fires (the Yes example).
+    # R-30: each of the three output records carries the expected finding.
+    ids = ["CLM-2026-000188", "CLM-2026-000190", "CLM-2026-000197"]
+    inputs = [_units_claim(cid, SEEDED_NPI) for cid in ids]
     _assert_valid_inputs("AUD-2", inputs)
-
     out = _run_audit("AUD-2", inputs)
-    expected = {"rule": "units-ceiling", "law": "EDT-3", "evidence": evidence_yes}
-    assert any(finding == expected for finding in _findings(out, "units-ceiling")), (
-        "AUD-2: no units-ceiling finding {rule, law EDT-3, the three claim IDs} for provider 1900000028"
-    )
+    expected_finding = {"rule": "units-ceiling", "law": "EDT-3", "evidence": ids}
+    _assert_placement("AUD-2", out, inputs, {cid: [expected_finding] for cid in ids})
 
-    audited = _schema("audited-claim")
-    inputs_by_id = {record["claim_id"]: record for record in inputs}
     for record in out:
-        errors = _errors(audited, record)
-        assert not errors, (
-            f"AUD-2: output {record['claim_id']} fails audited-claim.schema.json: {errors[:3]}"
-        )
-        assert (
-            record["adjudication"] == inputs_by_id[record["claim_id"]]["adjudication"]
-        ), f"AUD-2: audit changed the adjudication (amounts) of {record['claim_id']}"
         for finding in record["audit"]["findings"]:
             assert set(finding) == {"rule", "law", "evidence"}, (
                 f"AUD-2: finding has keys {sorted(finding)}; it is rule, law, evidence and nothing else"
             )
-            evidence = finding["evidence"]
-            assert evidence and evidence == sorted(evidence), (
-                f"AUD-2: evidence {evidence} must be non-empty and sorted ascending"
+            assert finding["evidence"] == sorted(finding["evidence"]), (
+                "AUD-2: evidence must be sorted ascending"
             )
 
     # AUD-2 No: a finding with a score and no law or evidence must be refused by the contract.
     no_example = copy.deepcopy(out[0])
     no_example["audit"]["findings"] = [{"rule": "units-ceiling", "score": 0.91}]
-    assert _errors(audited, no_example), (
+    assert _errors(_schema("audited-claim"), no_example), (
         "AUD-2: {rule, score} with no law and no evidence passed audited-claim.schema.json"
     )
