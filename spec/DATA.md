@@ -80,12 +80,12 @@ years; `S72001A` and `T360X1A` are billable in both; `M722` and `I420` are billa
 
 | File | Source | Rows | Invariants to assert |
 |---|---|---:|---|
-| `data/icd10cm/releases.json` | written by hand | 2 | `[{"id":"icd10cm-fy2026","effective":"2025-10-01","file":"fy2026.tsv"}, {"id":"icd10cm-fy2027","effective":"2026-10-01","file":"fy2027.tsv"}]`. Releases are data: CMS has announced 2 new codes for 1 April 2027 and that file is not out yet, so a third row must need no code change |
-| (check only, not vendored) | `https://www.cms.gov/files/zip/april-1-2026-code-descriptions-tabular-order.zip` (2,242,530 bytes, SHA-256 `4fd9d8b37f02ab42827c7e7be30595c005b0cc3a6bae7a515e3f4c86b6918688`, measured) | | its billable set equals the October 2025 file's: 0 added, 0 removed (measured). This is why two releases are enough for dates from 2025-10-01, and the fetcher must keep asserting it |
-| `data/mce/age_edits.tsv` | `https://www.cms.gov/files/zip/definition-medicare-code-edits-v43-1.zip`, age-conflict section | about 3,480 | columns `list`, `code`; four lists (`newborn`, `pediatric`, `maternity`, `adult`) [S22, S23]; `Z3800` newborn, `Z00129` pediatric, `O0900` maternity, `F0390` adult (all four read from the captured copy); every code exists in FY2026 or FY2027 |
-| `data/pos/pos.tsv` | `https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets` | about 50 | columns `code`, `name`; `02`, `10`, `11`, `12`, `19`, `21`, `22`, `23` present |
+| `data/icd10cm/releases.json` | written by hand | 2 | `[{"id":"icd10cm-fy2026","effective":"2025-10-01","file":"fy2026.tsv"}, {"id":"icd10cm-fy2027","effective":"2026-10-01","file":"fy2027.tsv"}]`. Releases are data: CMS has announced 2 new codes for 1 April 2027 and that file is not out yet, so a third row must need no code change. Cell 1.2b asserts the row shape only (keys, ISO date, effective-date order, file vendored); the behaviour is asserted where the loader lives, by COD-3's test in the coding lane, with a temporary three-row file (§7.5) |
+| (check only, not vendored) | `https://www.cms.gov/files/zip/april-1-2026-code-descriptions-tabular-order.zip` (2,242,530 bytes, SHA-256 `4fd9d8b37f02ab42827c7e7be30595c005b0cc3a6bae7a515e3f4c86b6918688`, measured) | | its billable set equals the October 2025 file's: 0 added, 0 removed (measured). This is why two releases are enough for dates from 2025-10-01, and the fetcher must keep asserting it. Evidence in a clean clone: the pin `icd10cm-2026-april` in `data/SOURCES.json` carries `check_only: true`, `billable_count: 74719` and `billable_sha256`, which a clean clone compares with the same digest of `fy2026.tsv`; the comparison against the zip itself is a maintainer-only test, skipped with a reason when the cache is absent (§7.4) |
+| `data/mce/age_edits.tsv` | `https://www.cms.gov/files/zip/definition-medicare-code-edits-v43-1.zip`, age-conflict section | 3,566 | columns `list`, `code`; four lists (`newborn`, `pediatric`, `maternity`, `adult`) [S22, S23]; `Z3800` newborn, `Z00129` pediatric, `O0900` maternity, `F0390` adult (all four read from the captured copy); every code exists in FY2026 or FY2027. Rows per list: `newborn` 42, `pediatric` 125, `maternity` 2,543, `adult` 856 (counted in the captured copy; a different count from the zip is a finding, not a number to edit). `code` has no dot. No (`list`, `code`) pair repeats. `Z0000` is in the `adult` list |
+| `data/pos/pos.tsv` | `https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets` | 52 | columns `code`, `name`; `02`, `10`, `11`, `12`, `19`, `21`, `22`, `23` present. One row per assigned two-digit code on the captured page (52); the 8 "Unassigned" ranges are left out, so `59` and `98` are absent |
 
-The size budget in `tests/data/test_provenance.py` rises only by these small files (under 0.2 MB).
+The size budget in `tests/data/test_provenance.py` rises only by these three small files (`releases.json`, `age_edits.tsv`, `pos.tsv`): under 200,000 bytes together.
 
 ## 3. Fictional plan tables (`data/plan/`)
 
@@ -103,25 +103,25 @@ The plan name is checked against a web search in the adversarial review; if it c
 | `benefits.csv` | `plan_id, network, deductible_cents, coinsurance_bps` | 4 | `QF-STANDARD` in: 50000, 2000; out: 100000, 3500. `QF-PLUS` in: 25000, 1000; out: 50000, 3000. The 3500 row exists so that the G-2 half-cent witness (350 cents) occurs in real fixtures |
 | `reason_codes.csv` | `group, code, text, law` | 16 | groups `INTK`, `CODE`, `PLAN`, `MEMB` (ours, not X12's). `INTK-001` identifier, `INTK-002` duplicate, `INTK-003` amount or procedure; `CODE-010` not valid on date of service, `CODE-011` sequence, `CODE-012` age; `PLAN-110` bundled, `PLAN-111` modifier does not bypass, `PLAN-112` units over limit, `PLAN-129` timely filing, `PLAN-130` no price for place of service, `PLAN-131` not covered on date of service, `PLAN-145` above fee schedule, `PLAN-301` appeal out of time; `MEMB-201` deductible, `MEMB-202` coinsurance |
 | `appealable_laws.csv` | `law, appealable, evidence_field` | 6 | `ADJ-1` yes `proof_of_receipt_date`; `ADJ-4` yes `coverage_correction`; `EDT-2` no; `EDT-1` no; `EDT-3` yes `units_correction`; `ADJ-2` yes `pos_correction` |
-| `members.jsonl` | `member_id, dob, plan_id, coverage_start, coverage_end, date_of_death, deductible_met_cents` | 40 | no names, no addresses, no sex field (the sex edit ships off, COD-5). Ages on the fixture dates cover 0, 1, 9, 14, 15, 17, 18, 64, 65, 90; two 29 February birthdays; one date of death; one coverage end inside the fixture period |
+| `members.jsonl` | `member_id, dob, plan_id, coverage_start, coverage_end, date_of_death, deductible_met_cents` | 40 | no names, no addresses, no sex field (the sex edit ships off, COD-5). Ages on the fixture dates cover 0, 1, 9, 14, 15, 17, 18, 64, 65, 90; two 29 February birthdays; one date of death; one coverage end inside the fixture period; at least 2 `QF-STANDARD` members have `deductible_met_cents` 100000, so the 3500 bps rate is reached on small lines (§7.8) |
 | `providers.jsonl` | `npi, network` | 12 | no names. Includes the audit pair `1900000028` and `1900000036` |
 
 ## 4. Fixture claims (`data/fixtures/claims.jsonl`)
 
-Generated once by `tools/gen-fixtures.ts` (TypeScript under bun, seeded, deterministic; a build-team tool that does not ship), reviewed, committed. Learners never run it.
-236 claims: 200 clean and 36 edge cases. All dates of service lie between 2025-10-01 and 2026-12-05; about 110
-clean claims fall under FY2026 and 90 under FY2027.
+Generated once by `tools/gen-fixtures.ts` (TypeScript under bun, seeded, deterministic; a build-team tool that does not ship), reviewed, committed. Learners never run it. `bun tools/gen-fixtures.ts --seed <n> --out <dir>` writes exactly three files, `claims.jsonl`, `labels.jsonl` and `appeals.jsonl`; the committed copies are `--seed 1` (shapes: §7.1, §7.2).
+236 claims: 200 clean and 36 edge cases. All dates of service lie between 2025-10-01 and 2026-12-05, one date per claim; exactly 110
+clean claims fall under FY2026 (before 2026-10-01) and exactly 90 under FY2027.
 
 **The 200 clean claims** pass every law and are paid in whole or in part.
 
 | Property | Rule |
 |---|---|
-| Diagnoses | 1 to 4 per claim from a curated list of about 60 real codes, each checked billable in the release for its date; at least 30 claims carry a 7-character code, at least 8 a placeholder X (`T360X1A`, `W010XXA`), at least 6 a code that exists in only one release used on the right side of 2026-10-01 (`M722` before, `M7221` after) |
-| Procedures | 1 to 3 lines; about 25 HCPCS Level II codes (among them `G0008`, `G0009`, `G0438`, `G0439`, `G0101`, `Q0091`, `J0696`, `J1100`, `J3420`, `A4253`, `E0114`) and about 30 `ZZ` codes |
-| Realism | diagnosis and procedure plausibly go together (an injection code with an infection diagnosis, a preventive visit code with `Z0000`); billed amounts between 60 and 140 percent of the fee; reviewed by the adversarial data cell with a clinical-coding checklist |
-| Built-in positives | 4 legitimate `RT` and `LT` pairs (INT-2); 12 claims from the two audit providers (AUD-1); 3 claims received exactly on the anniversary (ADJ-1); 6 lines with 3500 bps coinsurance on amounts ending in a half cent (G-2); lines at POS `10`, `02`, `22` (ADJ-2); a deleted pair billed after its deletion date (EDT-1); a legitimate bypass on an indicator-1 pair (EDT-2); unit totals exactly at a limit (EDT-3) |
+| Diagnoses | 1 to 4 per claim from a curated list of 40 to 60 real codes (distinct codes across the clean claims, inclusive), each checked billable in the release for its date; at least 30 claims carry a 7-character code, at least 8 a placeholder X (`T360X1A`, `W010XXA`), at least 6 a code that is billable in only one release, on a date when it is billable: `M722` before 2026-10-01 on at least 3 claims, `M7221` on or after it on at least 3 (only these two codes count) |
+| Procedures | 1 to 3 lines; exactly the 25 HCPCS Level II codes in `fee_schedule.csv` (among them `G0008`, `G0009`, `G0438`, `G0439`, `G0101`, `Q0091`, `J0696`, `J1100`, `J3420`, `A4253`, `E0114`) and exactly its 30 `ZZ` codes, each of the 55 used at least once and no other code |
+| Realism | diagnosis and procedure plausibly go together (every claim with `J0696` carries `N390`, `J189` or `L03115`; every claim with `G0438` or `G0439` has `Z0000` first; at least one claim of each kind); each line's billed amount is between 60 and 140 percent, inclusive, of fee times units, the fee being the `fee_schedule.csv` row for the code, the line's rate class and the date of service; reviewed by the adversarial data cell with a clinical-coding checklist |
+| Built-in positives | exactly 4 legitimate `RT` and `LT` pairs, each pair two one-line claims that differ only in claim ID and modifier (INT-2); exactly 12 claims from the two audit providers, 6 each (AUD-1; §7.8); exactly 3 claims received exactly on the anniversary (ADJ-1); exactly 6 one-line claims whose coinsurance at 3500 bps lands on a half cent (G-2; the amount is defined in §7.8); lines at POS `10`, `02`, `22` (ADJ-2); a deleted pair billed after its deletion date (EDT-1); a legitimate bypass on an indicator-1 pair (EDT-2); `XU` on `ZZ150` with `ZZ151` after 2025-10-01, which passes because no pair is active (EDT-2); unit totals exactly at a limit (EDT-3) |
 
-**The 36 edge cases**, one row per refusal a law names:
+**The 36 edge cases**, one row per refusal a law names (every one is refused; a case that passes belongs in the table above):
 
 | Law | Count | Cases |
 |---|---:|---|
@@ -133,7 +133,7 @@ clean claims fall under FY2026 and 90 under FY2027.
 | COD-4 | 2 | external cause first; a repeated code |
 | COD-5 | 3 | `Z00129` at 18; `Z3800` at 1; `O0900` at 65 |
 | EDT-1 | 3 | column two denied (three different pairs) |
-| EDT-2 | 2 | `XS` on an indicator-0 pair; `XU` on the indicator-9 row's codes after its deletion date (passes: no active pair, so nothing to bypass) |
+| EDT-2 | 2 | `XS` on an indicator-0 pair; `XU` on the indicator-9 pair (`ZZ150`, `ZZ151`) on 2025-10-01, the one day it is active (indicator 9 grants nothing). A column-two denial is labelled `EDT-2` when either line carries a bypass modifier, `EDT-1` otherwise |
 | EDT-3 | 5 | three claims from one provider with `ZZ310` over 6 units (one of them 4+4+4 on three lines); `ZZ900` 1 unit; an indicator-1 code over its limit on one line with a second line under it |
 | ADJ-1 | 2 | received one day late; received 400 days after |
 | ADJ-2 | 1 | POS `98` |
@@ -143,11 +143,11 @@ Design targets for `data/expected/counts.json` (the committed file is produced b
 from these targets is a finding for the data review, not something to edit away): 236 in; 9 intake rejects; 12
 coding rejects; 215 claims reach edits, adjudication and audit; 2 audit findings.
 
-`data/fixtures/labels.jsonl` records, per claim ID, which case it is. It exists for the reviewers and the check
+`data/fixtures/labels.jsonl` records, per claim ID, which case it is: one line `{"case":...,"claim_id":...}` per claim, `case` being `clean` or the law ID of the edge-case row. It exists for the reviewers and the check
 tools. No product code may open it (AUD-1).
 
 `data/fixtures/appeals.jsonl`: 12 appeals covering every row of the APL-2 decision table, both sides of the APL-1
-boundary, and one repeated appeal ID (APL-3).
+boundary, and one repeated appeal ID (APL-3). Each line is a `contracts/appeal.schema.json` record; 11 distinct IDs, and the 12th line repeats an earlier line byte for byte.
 
 ## 5. Identifiers that are guaranteed invalid
 
@@ -185,3 +185,163 @@ A reviewer cell that did not generate the data checks, and records in `data/REVI
 4. Realism: a reader with claims experience finds no impossible combination (age against diagnosis list, units against service, place of service against service).
 5. Licence: no CPT, no NCCI or MUE row, no X12 code text, no seed-repository content; `data/LICENSES.md` accurate and extended to the fictional tables.
 6. The fetcher, run again from an empty cache, reproduces every vendored file byte for byte.
+
+## 7. Rulings on 1.2b/1.4 ASKs (2026-12-09)
+
+Design review of the ASK items in `tests/data/RED-RUN-1.2b-1.4.md` (it lists ten; all ten are ruled, numbered as
+there). Lines 1 to 187 keep their numbers, so the `DATA.md:NN` citations in the red tests still point at the right
+row; every change above this section is an edit inside an existing line. "Test changes" are for the red cell: the
+reviewer edited no test. Tests named `(new)` do not exist yet.
+
+**7.1 Intake input schema.** Ruling: the schema is the new file `contracts/claim-input.schema.json`. It holds the 16
+paths of `contracts/FHIR-MAPPING.md` and nothing else (`additionalProperties: false`). It checks shape only: an NPI
+is a digit string of any length, a procedure code is any non-empty string, `net.value` is decimal text with any
+number of decimals. So all 236 claims validate, the INT-1 and INT-3 edge cases included; the laws reject values, the
+schema rejects malformed input. It is not a stage record, has no examples, and is validated in tests with the
+`jsonschema` package already pinned in `pyproject.toml`. `item[].diagnosisSequence` is not in it (open owner question
+in `FHIR-MAPPING.md`, see 7.11).
+Reason: a learner and Copilot need one file that says what an input looks like, and edge cases must be valid inputs.
+Lines changed: 111. New file: `contracts/claim-input.schema.json`.
+Test changes: `every claim validates against the intake input shape` drops its placeholder assertion and validates
+each of the 236 lines against this schema (a `uv run python` call, as the G-3 test does), expecting no errors.
+
+**7.2 Shape of the three files.** Ruling: the red cell's assumptions A1 to A3 are confirmed, with these additions.
+All three files sit at the top of `--out` and are the only files there; each is canonical JSON Lines (UTF-8, keys
+sorted, no insignificant spaces, final newline; G-5). `claims.jsonl`: one `claim-input` record per line; `id` runs
+`CLM-2026-000001` to `CLM-2026-000236` in file order; every line of a claim has the same `servicedDate`; `modifier`
+is left out when a line has none. `labels.jsonl`: `{"case":...,"claim_id":...}`, 236 lines in the same order, `case`
+is `clean` (200) or one of the 13 law IDs of the edge table (36). `appeals.jsonl`: `contracts/appeal.schema.json`
+records; 11 distinct `appeal_id` values, and the 12th line is a byte-for-byte repeat of an earlier one. The §4
+tables are built by construction, so they hold for every seed; the committed files are `--seed 1`.
+Reason: the smallest shapes that the existing contracts already describe.
+Lines changed: 111, 112, 146, 150.
+Test changes: `labels.jsonl has exactly one label per claim` also asserts 200 `clean`, 36 others, and that every
+other value is a law ID of the edge table. `appeals.jsonl has 12 appeals with one repeated appeal ID` also asserts 11
+distinct IDs, the repeated pair identical, and every line valid against `appeal.schema.json`. Add
+`the output directory holds exactly the three files (new)`.
+
+**7.3 EDT-2 `XU` case.** Ruling: the split stays 200 clean and 36 edge, and every edge case is a refusal. The `XU`
+claim that passes (after the pair's deletion date) moves into the clean set as a named built-in positive. Its place
+in the EDT-2 row is taken by `XU` on (`ZZ150`, `ZZ151`) with date of service 2025-10-01, the one day that pair is
+active: column two is denied, because indicator 9 grants nothing (ONTOLOGY EDT-2). EDT-2 count stays 2. A column-two
+denial is labelled `EDT-2` when either line carries a bypass modifier and `EDT-1` otherwise, as ONTOLOGY's own EDT-2
+example does. The counts targets (9, 12, 215, 2) do not move.
+Reason: no count changes anywhere, and the "indicator 9 grants nothing" clause gets a fixture it did not have.
+Lines changed: 122, 124, 136.
+Test changes: `EDT-2 (2): XS on an indicator-0 pair is denied` asserts `rows.length` 2; asserts one claim with both
+codes of an indicator-0 pair active on its date and `XS` on either line (the present check `PTP.some(indicator 0)`
+is true for any output); asserts one claim with `ZZ150` and `ZZ151`, `XU`, on 2025-10-01. Add
+`Built-in positives: XU on ZZ150 with ZZ151 after 2025-10-01 is clean (new)`. The comment under "counts and files"
+that leaves the split unasserted goes; 7.2 asserts it.
+
+**7.4 April 2026 equality evidence.** Ruling: two checks. (a) Clean clone: `data/SOURCES.json` pins the April file
+in `sources` under the name `icd10cm-2026-april` with `url`, `bytes`, `sha256`, `retrieved`, plus `check_only: true`,
+`billable_count: 74719` and `billable_sha256`. The digest is SHA-256 over the billable codes (no dot), sorted
+ascending, each followed by a line feed. A clean clone recomputes the same digest from `fy2026.tsv` and requires
+equality. (b) Maintainer only: the comparison against the zip, which needs `data/fetch/.cache/`; in a clean clone it
+is skipped with the reason "no download cache; run `python data/fetch/fetch_cms.py fetch` to enable this check",
+the same pattern as `test_rebuild_from_cached_downloads_is_byte_identical`. The fetcher writes the two billable
+fields only from a zip it has parsed; writing them by hand from `fy2026.tsv` would be self-grading.
+Reason: a clean clone can prove the vendored table still matches the recorded April set; only a maintainer can prove the record.
+Lines changed: 84.
+Test changes: `test_april_2026_billable_set_equals_october_2025` keeps its pin assertions, then skips with the
+reason above when the zip is absent, and otherwise also checks the recomputed digest against the recorded one. Add
+`test_april_2026_recorded_billable_digest_equals_october_2025 (new)`, which never skips. In
+`tests/data/test_provenance.py`, `test_sources_json_records_url_date_and_sha256` asserts that the source names equal
+its three `URLS` and that every source is over 1,000,000 bytes, and `test_output_checksums_match_sources_json`
+asserts that the outputs equal its four `OUTPUTS`: both must be extended for the new sources (the April zip, the
+code-editor zip of 654,925 bytes, the place-of-service page) and the new outputs, or they turn red when 1.2b goes green.
+
+**7.5 `releases.json` third row.** Ruling: the shape proxy is the whole of 1.2b's duty. "A third row needs no code
+change" is a property of the loader, so it is asserted with COD-3 in the coding lane: write a temporary
+`releases.json` with a third row (`effective` 2027-04-01, `file` a copy of `fy2027.tsv`) and require
+`registry.release_for("2027-04-01")` to return it with no source change.
+Reason: a data cell cannot test code that does not exist; the proxy is honest about what it covers.
+Lines changed: 83.
+Test changes: none in 1.2b. The coding lane adds the three-row case to
+`acceptance/test_coding.py::test_cod3_validity_follows_date_of_service`.
+
+**7.6 Counts written as "about".** Ruling: each is now exact or bounded.
+
+| Count | Was | Now | Oracle for the test |
+|---|---|---|---|
+| HCPCS Level II codes in clean claims | about 25 | exactly the 25 in `fee_schedule.csv`, each used at least once | `fee_schedule.csv` |
+| `ZZ` codes in clean claims | about 30 | exactly the 30 in `fee_schedule.csv`, each used at least once | `fee_schedule.csv` |
+| Clean claims by release | about 110 and 90 | exactly 110 before 2026-10-01 and 90 on or after | date of service |
+| Distinct diagnosis codes in clean claims | about 60 | 40 to 60, inclusive | the claims |
+| `age_edits.tsv` rows | about 3,480 | 3,566: newborn 42, pediatric 125, maternity 2,543, adult 856 | counted on 2026-12-09 in the captured v43.1 text (`research/claims-domain-2026-12/sources/5c2e70174e.txt`); all 3,566 codes are in FY2026 or FY2027 |
+| `pos.tsv` rows | about 50 | 52 assigned codes; unassigned ranges left out | counted in the captured page (`sources/33200b12d5.txt`) |
+
+`fee_schedule.csv` stays "about 140" (138 rows as built): no ASK was raised on it.
+Reason: the fee schedule already lists the fixture procedures, so "all of them, nothing else" needs no new number to remember.
+Lines changed: 85, 86, 112, 113, 119, 120.
+Test changes: `Procedures: 1 to 3 lines, the eleven named HCPCS codes present, and ZZ codes used` asserts that the
+set of codes used equals the 55 codes of `fee_schedule.csv`. Add `clean claims split 110 and 90 at 2026-10-01 (new)`,
+`clean claims use 40 to 60 distinct diagnosis codes (new)` and `every line of a claim has one date of service (new)`.
+`test_age_edits_has_the_four_lists_with_the_named_codes` adds the four per-list counts and no repeated pair.
+`test_pos_table_lists_the_required_place_of_service_codes` adds 52 rows, unique two-digit codes, `59` and `98` absent.
+
+**7.7 Realism.** Ruling: the fee basis is per unit, as ADJ-2 prices: `0.60 * fee_cents * units <= billed_cents <=
+1.40 * fee_cents * units`, both ends inclusive, where the fee is the `fee_schedule.csv` row for the code, the rate
+class of the line's place of service, and the latest `effective_date` on or before the date of service. The two
+named pairings use shippable codes only. Injection with infection: every clean claim with `J0696` (ceftriaxone
+injection, HCPCS Level II) carries `N390`, `J189` or `L03115` (all three billable in both releases, checked).
+Preventive visit: every clean claim with `G0438` or `G0439` (the Level II wellness-visit codes) has `Z0000` as its
+first diagnosis. At least one claim of each kind. `Z0000` is in the adult age list, so those members are 15 or
+older. Every other pairing is judged by the §6 review, not by a test in 1.4.
+Reason: one formula that matches the pricing law, and two pairings a learner can read off the tables.
+Lines changed: 121.
+Test changes: `Realism: billed amounts 60 to 140 percent of the fee for the line's rate class` keeps its ratio check
+and adds the two pairing rules with their "at least one" floors.
+
+**7.8 Built-in positives.** Ruling, one per item.
+- `RT` and `LT`: exactly 4 pairs. A pair is two one-line clean claims with the same member, rendering NPI, date of
+  service, procedure, units and billed amount, one with `RT` and one with `LT`. Two claims, not two lines: INT-2
+  compares a claim with lines "already accepted in the batch", so only the two-claim form catches a key that forgets
+  the modifier.
+- Half cent: exactly 6 one-line clean claims. Member on `QF-STANDARD` with `deductible_met_cents` at least 100000;
+  billing and rendering NPI both out of network; `allowed = min(billed_cents, fee_cents * units)`; and
+  `(allowed * 3500) mod 10000 = 5000`, which is `allowed mod 20 = 10`. The amount is the allowed amount left after
+  the deductible (ADJ-3), which for these members is the allowed amount itself. No other clean claim puts a
+  `QF-STANDARD` member with an out-of-network provider. In every claim, billing and rendering NPI are in the same
+  network. As built, no `QF-STANDARD` member has met the 100000 out-of-network deductible, so the witness would need
+  a line above 500 dollars; §3 now asks for 2 such members.
+- Audit providers: 6 clean claims each, billing and rendering NPI the same. Each claim has one line with a
+  column-two code billed without its column-one partner, so nothing is denied. `1900000028` carries `XS` on 6 of 6,
+  `1900000036` on 1 of 6; the twelve are otherwise the same six claims twice. No other provider reaches either
+  AUD-1 threshold.
+- Anniversary: exactly 3. The other positives stay "at least one".
+Reason: each positive is now a claim a reviewer can find by reading, and each exercises the law in the form the law states.
+Lines changed: 106, 122.
+Test changes: `Built-in positives: at least four legitimate RT and LT pairs (INT-2 yes case)` contradicts this
+ruling: it looks for two lines on one claim; it must look across clean claims and expect exactly 4 pairs.
+`Built-in positives: at least 6 lines with 3500 bps coinsurance on a half-cent amount` contradicts it too: it tests
+the billed amount of every clean line and ignores plan, network, fee and deductible; it must apply the definition
+above and expect exactly 6. `Built-in positives: exactly 12 clean claims from the two audit providers` adds 6 and 6,
+the `XS` counts 6 and 1, and no column-one partner. Plan lane: `tools/gen-plan.ts` and `tools/gen-plan.test.ts` gain
+the two-member rule of line 106, and `data/plan/members.jsonl` is regenerated.
+
+**7.9 `M722` and "the right side".** Ruling: "right" meant "correct", not "later". A single-release code is one that
+is billable in exactly one of the two releases. The six claims use `M722` with a date before 2026-10-01 (at least 3)
+and `M7221` on or after it (at least 3). Other single-release codes may appear but do not count.
+Reason: two codes are enough to show both directions, and both are already in ONTOLOGY COD-3.
+Lines changed: 119.
+Test changes: `Diagnoses: at least 6 claims use a code that exists in only one release, M722 before and M7221 after`
+adds the floor of 3 on each side.
+
+**7.10 Small conventions.** Ruling: both confirmed. `age_edits.tsv` has no dot in `code`. "Under 0.2 MB" is under
+200,000 bytes over three files (`releases.json`, `age_edits.tsv`, `pos.tsv`); the April file is not vendored, and
+the growth of `SOURCES.json` is not counted.
+Reason: the ICD tables already key on the undotted code.
+Lines changed: 85, 88.
+Test changes: none (the docstring of `test_new_files_add_under_point_two_megabytes` says four files; it sums three).
+
+**7.11 For the owner.** Not decided here, because the answer is not in the repository.
+1. Network for benefits: no law says whether the billing or the rendering NPI selects the `benefits.csv` row. The
+   fixtures avoid the question (7.8); ADJ-3 still needs the rule.
+2. `lines[].dx`: `claim.schema.json` requires it and the input has no path for it. Until decided, the input schema
+   leaves `item[].diagnosisSequence` out.
+3. AUD-1 reading: 7.8 takes "column-two lines" to mean lines whose code is column two of any pair, partner present
+   or not. Under the other reading the twin's five claims without `XS` are EDT-1 denials and cannot be clean.
+4. Going green on 1.2b needs three downloads from `www.cms.gov` (the April zip, the code-editor zip, the
+   place-of-service page). The cache here holds only the three files already pinned.
