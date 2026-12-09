@@ -64,7 +64,7 @@ cmd_setup() {
 cmd_test() {
   rc=0
   # shellcheck disable=SC2086
-  step env UV_OFFLINE=1 uv run --frozen pytest -q $PY_MEMBERS || rc=1
+  step env UV_OFFLINE=1 uv run --frozen pytest -q $PY_MEMBERS tests/data || rc=1
   step ./mvnw -o -q verify || rc=1
   step sh libs/xlang-check/check.sh || rc=1
   return $rc

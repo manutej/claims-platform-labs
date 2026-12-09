@@ -50,3 +50,14 @@ Gap found and closed by the orchestrator: disabling Java's section refusal left 
 cross-language check ran only by hand. `./lab test` now runs `libs/xlang-check/check.sh`; the same plant now exits 1
 ("FAIL (accepted): CON-3 coded record under the claim schema"); restored, exit 0; `test_lab.sh` still 16/16.
 Earlier counts in `acceptance/RED-RUN.md` and the Wave 0 section are snapshots of their time, not current.
+
+## Wave 1 data cells (1.2b, 1.4) independent verifier (2026-12-09, clean clone at 514597a)
+
+FAIL on one plant, now fixed. Counts: `./lab test` green; acceptance + tests/data 33 passed, 2 skipped (no download
+cache; reasons stated); `bun test tools/` 75/75; gen-fixtures and gen-plan `--check` clean. Determinism: two seed-1
+runs and the committed claims.jsonl share sha256 3cdb1d04...a785. Plants: real-valid NPI in fixtures -> G-3 red;
+changed pos.tsv row -> checksum test red; **deleted fixture line -> no test red** (count tests checked generator
+output, and `./lab test` ran neither tests/data nor the generator check).
+Fix (orchestrator): `tests/data/test_committed_fixtures.py` checks the committed files (236 claims, 12 appeals, one
+label per claim); seen red on the same deletion (2 failed), green restored; `./lab test` now also runs tests/data
+(58 passed; test_lab.sh 16/16). Amendments to G-3 and the size cap judged cited and within DATA.md §8.
