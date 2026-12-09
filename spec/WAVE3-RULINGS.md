@@ -64,3 +64,11 @@ written for the run.
 7. **Audit findings, 9 against a target of 2**: explained in cell 3.7's counts report and taken up by review 3.8.
 8. **Java invocation**: `ARCHITECTURE.md` §4 now names `./lab run <stage>`, which runs `java -cp` over the built
    classes. No fat jar.
+
+## W3-6 After wave 3 green (`acceptance/GREEN-RUN-W3.md`)
+
+1. `test_p2` summed a spent generator (test mechanics, no expected value changed); fixed in its own commit and seen
+   red after the fix on a planted cent.
+2. The data size cap rises to 14,000,000 bytes (`DATA.md` §10.2 item 1), in its own commit.
+3. P-1 counts finding placements (9); the `DATA.md` §4 target counts distinct findings (2). Both stand
+   (`DATA.md` §10.2 item 2).

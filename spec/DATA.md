@@ -455,3 +455,11 @@ The audit difference is a difference in what is counted, not a product bug: both
 carry (provider `1900000028`, 6 of 6 column-two claims with `XS`, and three `ZZ310` claims over the limit), and the twin providers
 stay clean. If the design wants the number 2 in `counts.json`, P-1 must count distinct findings; that changes the test, which
 is a decision for the owner (see `acceptance/GREEN-RUN-W3.md`, ASK 2).
+
+### 10.2 Orchestrator amendments after wave 3 green (2026-12-09)
+
+1. **Size budget.** The six goldens in `data/expected/` add about 512 KB; `data/` is 13,644,115 bytes. The cap in
+   `tests/data/test_provenance.py` rises from 13,500,000 to 14,000,000. The goldens are read by tests, not by learners.
+2. **Audit findings, 2 against 9.** The §4 target counts *distinct* findings (2). AUD-2 writes each finding on every
+   claim in its evidence, so the batch holds 9 finding placements (6 + 3). P-1 conserves records, so it counts the 9
+   placements; the §4 target stays at 2 distinct findings. Both numbers are in §10.1's table.
