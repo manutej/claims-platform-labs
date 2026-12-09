@@ -10,3 +10,6 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 claims-contract = { workspace = true }
+
+[project.scripts]
+claims-coding = "claims_coding.cli:main"

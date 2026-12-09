@@ -121,3 +121,18 @@ Phase A code knows one table at a time: `is_billable(code, table_path)` reads th
 release IDs, no registry. `mypy --strict` and `ruff check` / `ruff format --check` are clean on `parts/coding`.
 Budget (`bun tools/budget.ts`): parts/coding 35 / 650 lines (total moves with other lanes).
 No ASK: no law and test conflict arose.
+
+## Green run, phase B (cells 2.4 full COD-3, 2.5 COD-4, 2.6 COD-5, CLI)
+
+Command: `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_coding.py parts/coding -q -rA`, on top of 528d121.
+Counts: 9 collected, 9 passed, 0 failed. `mypy --strict` and `ruff check` are clean on `parts/coding`.
+
+The F1 reference solution is the change to the phase A code: `codeset.py` gains `Release`, `CodeSetRegistry`
+(`release_for`) and `load_registry` (34 lines added, 1 changed), and the new `validate.py` holds `validate_dx`
+(COD-3 when billable in another release, COD-2 when billable in none, R-3). `is_billable` is unchanged: its cache is
+keyed by the release's table path, so the cache key is already (code, release). New: `sequencing.py` (COD-4), `age.py`
+(COD-5), `cli.py` and the `claims-coding` entry in `pyproject.toml`.
+
+Size of the phase B diff in `parts/coding/src` against 528d121: 35 lines in `codeset.py` (34 added, 1 removed) and
+195 lines in 4 new files, 230 lines in all (plus 3 in `pyproject.toml`).
+Budget: parts/coding 222 / 650 lines. No ASK.

@@ -1,8 +1,10 @@
-"""COD-2 and COD-3 (single-release form): is a code billable in the ICD-10-CM table we ship."""
+"""COD-2 and COD-3: which ICD-10-CM release is in force, and is a code billable in it."""
 
 from __future__ import annotations
 
 import csv
+import json
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
@@ -25,3 +27,34 @@ def is_billable(code: str, table: Path) -> bool:
     COD-3, single-release form: validity follows the one table we are given.
     """
     return code in _billable_codes(table)
+
+
+@dataclass(frozen=True)
+class Release:
+    """One row of releases.json: a release, the date it takes effect, and its table file."""
+
+    id: str
+    effective: str
+    table: Path
+
+
+@dataclass(frozen=True)
+class CodeSetRegistry:
+    """COD-3: the releases, in effective-date order. A release is rows in releases.json, not code."""
+
+    releases: tuple[Release, ...]
+
+    def release_for(self, dos: str) -> Release | None:
+        """COD-3: the release in force on dos (until the next release's date), or None before the first."""
+        in_force = [r for r in self.releases if r.effective <= dos]
+        return in_force[-1] if in_force else None
+
+
+def load_registry(reference: Path) -> CodeSetRegistry:
+    """COD-3: read ``icd10cm/releases.json`` under the reference directory (files sit beside it)."""
+    folder = reference / "icd10cm"
+    rows = json.loads((folder / "releases.json").read_text(encoding="utf-8"))
+    releases = (
+        Release(row["id"], row["effective"], folder / row["file"]) for row in rows
+    )
+    return CodeSetRegistry(tuple(sorted(releases, key=lambda r: r.effective)))
