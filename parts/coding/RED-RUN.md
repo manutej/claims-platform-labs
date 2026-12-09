@@ -169,3 +169,19 @@ ASK 7 (malformed code): COD-1 says the result is 3 to 7 characters but does not 
 ("valid only if the release table has it") and G-6 (every refusal carries a law and reason; records in = out + rejects)
 point to a reject with a law. The test asserts a reject carrying a law and a reason, not which law. The owner should
 name the law ID, and whether `normalize` raises or returns the 8-character text for COD-2 to refuse.
+
+## Green run, verifier follow-up
+
+Command: `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_coding.py parts/coding -q`, red revision 72555de. Counts: 13
+passed, 0 failed (before the change: 11 passed, 1 failed in `acceptance/test_coding.py`). `mypy --strict` and
+`ruff check` clean. Budget: parts/coding 217 / 650.
+
+Changes (product code only):
+- `validate.py`: with no release in force, `validate_dx` returns `COD-3` for every code (ONTOLOGY COD-3, orchestrator
+  note (a)). 3 lines added, 1 reworded.
+- `normalize.py`: no longer raises on a code outside 3 to 7 characters. An 8-character code is billable in no release,
+  so it is refused with `COD-2` / `CODE-010` and the run carries on (note (b)). Net 8 lines removed.
+
+Already correct, no change: `code_claim` uses the earliest line DOS (R-35), and COD-4 takes the principal by `seq`
+(codes are sorted by `seq` first). Net effect on the phase-B diff: 3 lines added, 8 removed.
+`git diff 72555de` on the protected paths shows only `acceptance/test_audit.py`, from the audit lane, not this change.
