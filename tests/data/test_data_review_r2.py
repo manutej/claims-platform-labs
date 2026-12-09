@@ -413,17 +413,25 @@ def test_r2_6_clean_cane_claims_under_40_carry_an_injury() -> None:
 
 
 def test_load_scenario_table_has_a_story_column() -> None:
-    """LOAD: scenarios.csv has a `story` column: a plain sentence a learner reads without a code lookup."""
-    assert SCENARIOS.exists(), f"{SCENARIOS.relative_to(ROOT)} does not exist"
-    lines = [ln for ln in SCENARIOS.read_text(encoding="utf-8").splitlines() if not ln.startswith("#")]
-    header = lines[0].split(",")
-    assert "story" in header, f"LOAD: scenarios.csv header is {header}; no story column"
+    """LOAD: every scenario has a plain-sentence story a learner reads without a code lookup.
+
+    Ruling 2026-12-09 (orchestrator): the R1 suite pins scenarios.csv to 7 columns, so stories live in
+    data/plan/scenario_stories.csv keyed by scenario_id. The intent (a story per scenario) is unchanged.
+    """
+    stories_path = SCENARIOS.with_name("scenario_stories.csv")
+    assert stories_path.exists(), f"{stories_path.relative_to(ROOT)} does not exist"
+    stories = {r["scenario_id"]: r["story"] for r in _csv(stories_path)}
+    ids = {r["scenario_id"] for r in _csv(SCENARIOS)}
+    missing = sorted(i for i in ids if len(stories.get(i, "").split()) < 5)
+    assert not missing, f"LOAD: scenarios without a story of 5+ words: {missing}"
 
 
 def test_load_scenario_table_has_at_most_40_rows() -> None:
-    """LOAD: the scenario table has at most 40 data rows. Today it has 96."""
-    rows = _csv(SCENARIOS)
-    assert len(rows) <= LOAD_MAX_ROWS, f"LOAD: scenarios.csv has {len(rows)} rows; the limit is {LOAD_MAX_ROWS}"
+    """LOAD: at most 40 scenarios (distinct scenario_id). Ruling 2026-12-09 (orchestrator): R1 requires one
+    procedure code per row and a row for each of the 55 fee codes, so the learner-facing unit is the scenario,
+    not the row. Today (before R2) there were 27 ids over 96 rows."""
+    ids = {r["scenario_id"] for r in _csv(SCENARIOS)}
+    assert len(ids) <= LOAD_MAX_ROWS, f"LOAD: scenarios.csv has {len(ids)} scenarios; the limit is {LOAD_MAX_ROWS}"
 
 
 def test_load_no_scenario_row_lists_more_than_8_diagnosis_codes() -> None:
