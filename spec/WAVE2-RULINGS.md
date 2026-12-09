@@ -431,3 +431,12 @@ duplicates in input order, so the rejected claim ID can differ between orders. T
 | audit | `acceptance/test_audit.py`, `parts/audit/tests/test_audit_cli_smoke.py` | R-25 to R-31, R-33, R-40 |
 
 Every lane re-runs its red command after these edits and updates its `RED-RUN.md` counts before green starts.
+
+## Orchestrator note after intake green
+
+- **R-13 timing.** The intake green cell was briefed to pass `mypy --strict` and ruff, which conflicts with R-13. It
+  wrote typed, clean code. Ruling: keep it. The intake house style (`ARCHITECTURE.md` §8) is planted with every
+  other team's divergence in cell 5.5, in one measured pass, so the start tags still show §8 and the finding counts
+  are measured once. `BUILD-PLAN.md` row 2.7 to 2.9 ("house style from the start") is superseded by this note.
+- **R-37.** The `contracts/FHIR-MAPPING.md` note on `lines[].dx` is updated by the orchestrator (the green cell may
+  not touch contracts).

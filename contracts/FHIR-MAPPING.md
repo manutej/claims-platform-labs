@@ -28,6 +28,7 @@ Internal fields with no FHIR source in the list above:
 - `schema_version`: written by intake (`1.0`, CON-3).
 - `lines[].dx`: the pointers from a line to `diagnoses[].seq`. The architecture's list of input fields has no path for
   them. FHIR carries them as `item[].diagnosisSequence`; that path is not in the list of 16, so this mapping does
-  not claim intake reads it. Owner decision (ASK in the cell report).
+  not claim intake reads it. Ruled (`spec/WAVE2-RULINGS.md` R-37): intake writes every diagnosis `seq` of the
+  claim, ascending, on every line; nothing downstream reads it.
 
 Sections written by later stages (`coding`, `edits`, `adjudication`, `audit`) have no FHIR source.

@@ -85,3 +85,23 @@ Ruling changes applied:
 
 Limit: no test reaches a law value yet, because the console script does not exist. The post-rulings tests show the
 entry-point gap and nothing about the laws. This is the honest red for this stage.
+
+## Green run
+
+Revision: red `c9756b4`, HEAD `8f262ee`, plus uncommitted intake product code (`parts/intake/src/claims_intake/{cli,parse,npi,dedupe,procedure,log}.py`,
+`parts/intake/pyproject.toml` console script). No test, fixture, contract, data or spec file edited by this cell.
+
+Command: `UV_OFFLINE=1 uv run --frozen pytest acceptance/test_intake.py parts/intake -q`
+
+Counts: collected 5, passed 5, failed 0, skipped 0.
+
+- `mypy --strict parts/intake/src` and `ruff check parts/intake/src`: clean.
+- G-3 (`acceptance/test_global.py`): 3 passed.
+- Budget (`bun tools/budget.ts`): parts/intake 172 / 450 lines.
+- `./lab test`: Python 106 collected, 105 passed, 1 failed (`parts/audit/tests/test_audit_cli_smoke.py`, the audit lane's
+  expected red); Java edits lane red as expected. No intake or other-lane regression.
+
+Notes: INT-1 checks billing and rendering NPI (R-10). Check order is INT-1, INT-2, INT-3 (R-35). A line whose amount is
+not exact decimal text is refused with INT-3 and cannot be a duplicate. R-13 (house style) is not followed: the brief
+asked for mypy --strict and ruff clean, so the code is fully typed. R-37 asks this cell to update the `lines[].dx` note in
+`contracts/FHIR-MAPPING.md`; not done because the brief forbids editing contracts. Owner to apply.
