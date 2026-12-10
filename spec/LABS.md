@@ -28,7 +28,7 @@ team (tool configuration, ownership); **H** person or agent to repository (instr
 
 | ID | Family | Exercise | Start tag | Part, language | The one capability | Docs | The one seam | Files (hand-edited) | Time | Set |
 |---|---|---|---|---|---|---|---|---|---:|---|
-| S0 | setup | Set up, then ask five domain questions | `lab/S0-start` | whole repo | chat grounded in workspace files | 2.83 | H (law docs) | 0 | 15 | core |
+| S0 | setup | Set up, then ask three domain questions | `lab/S0-start` | whole repo | chat grounded in workspace files | 2.83 | H (law docs) | 0 | 15 | core |
 | B1 | bug hunt | Fracture claims rejected | `lab/B1-start` | coding, Python | a prompt file (`explain-law`) to ground the fix in a law | 1.2.3.6 | S-1 | 1 (`normalize.py`) | 30 | core |
 | F1 | brownfield | Support the FY2027 ICD-10-CM release | `lab/F1-start` | coding, Python | path-specific custom instructions steering an agent's feature work | 2.48, 2.21 | R | 3 (`releases.json`, `codeset.py`, `validate.py`) | 60 | core |
 | B2 | bug hunt | September resubmissions rejected | `lab/B2-start` | coding, Python | plan mode before any edit | 1.3.2.5.2, 2.70 | R | 1 (`validate.py`) | 35 | core |
