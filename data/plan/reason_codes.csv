@@ -16,3 +16,4 @@ PLAN,PLAN-145,Billed above the fee schedule,ADJ-2
 PLAN,PLAN-301,Appeal filed out of time,APL-1
 MEMB,MEMB-201,Applied to member deductible,ADJ-3
 MEMB,MEMB-202,Member coinsurance,ADJ-3
+PLAN,PLAN-302,Appeal not eligible: line paid or denial not appealable,APL-2
