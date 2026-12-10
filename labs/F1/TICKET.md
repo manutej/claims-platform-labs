@@ -11,7 +11,7 @@ The FY2027 ICD-10-CM release takes effect on 2026-10-01. The code tables are alr
 
 - Claims in the committed golden `data/expected/coded.jsonl`: 215. Dated on or after 2026-10-01: 93.
 - Of those 93, 4 are refused `COD-2` / `CODE-010` although the golden accepts them. All four carry `M7221`, a code that exists only in FY2027:
-  `CLM-2026-000140` (DOS 2026-10-05), `CLM-2026-000168` (2026-10-22), `CLM-2026-000194` (2026-11-02).
+  `CLM-2026-000140` (DOS 2026-10-05), `CLM-2026-000168` (2026-10-22), `CLM-2026-000194` (2026-11-02), `CLM-2026-000208` (2026-11-06).
 - The other 89 are accepted, but their `coding.release_id` is `icd10cm-fy2026`; the golden says `icd10cm-fy2027`.
 - Claims dated before 2026-10-01: 0 differences from the golden. This must stay 0.
 
