@@ -412,9 +412,9 @@ convention under it), `spec/DATA.md` (§10, a pointer). No data file changes. No
 
 Nothing blocks green. Two rulings are plan-policy choices the owner may want to reverse; each is one sentence of law and one test:
 
-1. **R-21**: the rendering NPI, not the billing NPI, selects the network. The fixtures never separate the two.
+1. **R-21**: the rendering NPI, not the billing NPI, selects the network. The fixtures never separate the two. Confirmed 2026-12-10 (DECISIONS.md B-1).
 2. **R-25**: AUD-1 counts a code as "column two" from the table alone, ignoring pair dates (a stated exception to
-   G-1). The alternative is to regenerate the twelve audit fixture claims so that every pair is active on its date.
+   G-1). The alternative is to regenerate the twelve audit fixture claims so that every pair is active on its date. Confirmed 2026-12-10 (DECISIONS.md B-2).
 
 Noticed, not ruled (wave 3): P-3 replays the batch in two other input orders, and INT-2 keeps the first of two
 duplicates in input order, so the rejected claim ID can differ between orders. The wave 3 reviewer must say what
