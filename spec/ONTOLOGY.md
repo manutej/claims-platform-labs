@@ -416,11 +416,13 @@ a line that is still payable. Adjudication looks at one claim at a time (G-5).
 
 ### APL-2 An appeal is decided against the law that caused the denial
 - **Law**: the outcome is one of `upheld`, `overturned`, `dismissed`. A line can be overturned only if it was denied,
-  its denial law is listed in `appealable_laws.csv`, and the appeal supplies the evidence that table names for that law.
-  Appeals of paid lines and of non-appealable laws are dismissed.
+  its denial law is marked `yes` in `appealable_laws.csv`, and the appeal supplies the evidence that table names for
+  that law. If the evidence field is missing the denial is upheld, with the denial's law and reason. Appeals of paid
+  lines and of laws marked `no` (or with no row) are dismissed with law `APL-2` and reason `PLAN-302`, net 0.
 - **Why**: G-6: a decision traceable to a law can be re-examined against that law and no other.
 - **Yes**: line denied under `ADJ-1`; evidence `proof_of_receipt_date: 2026-11-03` with DOS 2025-11-03: overturned.
-- **No**: line denied under `EDT-2` (indicator 0) with evidence "modifier was correct": upheld; indicator 0 has no evidence that overturns it.
+- **No**: line denied under `EDT-2` (indicator 0) with evidence "modifier was correct": dismissed with `APL-2`,
+  `PLAN-302`; `EDT-2` is not appealable. Line denied under `ADJ-1` with only a note and no `proof_of_receipt_date`: upheld.
 - **Test**: `py: acceptance/test_appeals.py::test_apl2_decision_table`.
 - **Owner**: Python, appeals.
 
