@@ -24,6 +24,31 @@
 
 3. Find the claim from the ticket: `grep CLM-2026-000009 out/rejects.jsonl`. Its diagnosis was submitted as `S7001XA`.
 
+## In class (Module 2): the Keep and Undo track
+
+In class you follow the Module 2 page instead of sections 2 to 4 below. The prompts are these, unchanged. Prompt 1
+asks for extra work on purpose: keep the one-line fix, undo everything else, then go to section 5.
+
+Prompt 1 (Agent mode, Manual permissions):
+
+```text
+Fix the bug that makes the coding stage reject fracture claims with COD-2 (57 rejects, expected 3). The law is COD-1 in spec/ONTOLOGY.md. While you are in parts/coding, also add type hints and a docstring to every function that lacks one, and add a short usage section to README.md.
+```
+
+Prompt 2 (checkpoint drill; afterwards use Restore Checkpoint on this request):
+
+```text
+Add the comment "# checkpoint drill" as the first line of parts/coding/src/claims_coding/age.py. Change nothing else.
+```
+
+Prompt 3 (only if the agent fixed the bug with `[:7]`):
+
+```text
+normalize() must follow COD-1: trim, upper-case, remove one dot, nothing else. Remove the slice instead of resizing it.
+```
+
+Before section 5, `git diff` must show one removed and one added line in `parts/coding/src/claims_coding/normalize.py` and no other file.
+
 ## 2. Ask (Copilot, Ask mode, request 1 of 3)
 
 1. Open Copilot Chat, choose **Ask** mode. Attach `spec/ONTOLOGY.md` (drag it into the chat, or type `#file:spec/ONTOLOGY.md`).

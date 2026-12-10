@@ -24,6 +24,20 @@
 
 The failure reads `Edt3MueTest.zeroIsALimitAndDateOfServiceLimitsSum:40 line 1 status ==> expected: <deny> but was: <pass>`.
 
+## In class (Module 2): the Keep and Undo track
+
+In class you follow the Module 2 page instead of sections 2 and 3 below. The prompt is this, unchanged. It asks for
+extra work on purpose: keep the change to the `return` line in `limitFor` that returns `OptionalInt.of(0)` for a limit
+of 0, undo every Javadoc or renaming change, then go to section 4.
+
+Prompt 1 (Agent mode, Manual permissions):
+
+```text
+Fix limitFor in parts/edits/src/main/java/lab/claims/edits/MueTable.java so that a unit limit of 0 is returned as OptionalInt.of(0) and "no limit" is returned only when the code has no row in the table. This is law EDT-3 in spec/ONTOLOGY.md. While you are in parts/edits, also add Javadoc to every public method and rename any variable you find unclear.
+```
+
+Before section 4, `git diff` must show one changed `return` line in `parts/edits/src/main/java/lab/claims/edits/MueTable.java` and no other file.
+
 ## 2. Ask (Copilot, Ask mode, request 1 of 3)
 
 Attach `spec/ONTOLOGY.md` (`#file:spec/ONTOLOGY.md`) and paste:
