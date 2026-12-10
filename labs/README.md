@@ -7,7 +7,7 @@ Start one with `./lab start <ID>`. You are done when `./lab check <ID>` prints `
 
 | ID | Title | Minutes | Set |
 |---|---|---:|---|
-| S0 | Set up, then ask five domain questions | 15 | core |
+| S0 | Set up, then ask three domain questions | 15 | core |
 | B1 | Fracture claims rejected | 30 | core |
 | F1 | Support the FY2027 ICD-10-CM release | 60 | core |
 | B2 | September resubmissions rejected | 35 | core |
