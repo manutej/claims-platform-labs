@@ -1,0 +1,225 @@
+change	code	old_text	new_text
+added	C7831		Secondary malignant neoplasm of larynx
+added	C7832		Secondary malignant neoplasm of pharynx
+added	C7983		Secondary malignant neoplasm of oral cavity
+added	D6911		Glanzmann thrombasthenia
+added	D6919		Other qualitative platelet defects
+added	E89830		Post bariatric hypoglycemia
+added	E89838		Other postprocedural hypoglycemia
+added	F64A		Gender identity disorder, in remission
+added	I4200		Dilated cardiomyopathy, unspecified
+added	I4201		Familial-genetic dilated cardiomyopathy
+added	I4209		Other dilated cardiomyopathy
+added	I4281		Arrhythmogenic cardiomyopathy
+added	I4289		Other cardiomyopathies not elsewhere classified
+added	I4722		Catecholaminergic polymorphic ventricular tachycardia [CPVT]
+added	I4981		Brugada syndrome
+added	I4982		Ventricular bigeminy
+added	I4989		Other specified cardiac arrhythmias not elsewhere classified
+added	J34830		Odontogenic sinusitis, maxillary sinus
+added	J34831		Odontogenic sinusitis, ethmoid sinus
+added	J34832		Odontogenic sinusitis, frontal sinus
+added	J34833		Odontogenic sinusitis, sphenoid sinus
+added	J34839		Odontogenic sinusitis, unspecified
+added	J4B		Pulmonary mycetoma
+added	K31B		Hypertrophic pyloric stenosis, in childhood
+added	K6A01		Prevesical abscess
+added	K6A09		Other pelvic abscess
+added	K6A8		Other diseases of the pelvis, not elsewhere classified
+added	K740A		Hepatic fibrosis, moderate fibrosis
+added	K7683		Intestinal failure-associated liver disease
+added	L02237		Carbuncle of flank
+added	M043		VEXAS syndrome
+added	M67A01		Plantar fasciitis, right foot
+added	M67A02		Plantar fasciitis, left foot
+added	M67A09		Plantar fasciitis, unspecified foot
+added	M7220		Plantar fascial fibromatosis, unspecified foot
+added	M7221		Plantar fascial fibromatosis, right foot
+added	M7222		Plantar fascial fibromatosis, left foot
+added	M868X11		Other osteomyelitis, right shoulder
+added	M868X12		Other osteomyelitis, left shoulder
+added	M868X19		Other osteomyelitis, unspecified shoulder
+added	M868X21		Other osteomyelitis, right upper arm
+added	M868X22		Other osteomyelitis, left upper arm
+added	M868X29		Other osteomyelitis, unspecified upper arm
+added	M868X31		Other osteomyelitis, right forearm
+added	M868X32		Other osteomyelitis, left forearm
+added	M868X39		Other osteomyelitis, unspecified forearm
+added	M868X41		Other osteomyelitis, right hand
+added	M868X42		Other osteomyelitis, left hand
+added	M868X49		Other osteomyelitis, unspecified hand
+added	M868X51		Other osteomyelitis, right thigh
+added	M868X52		Other osteomyelitis, left thigh
+added	M868X59		Other osteomyelitis, unspecified thigh
+added	M868X61		Other osteomyelitis, right lower leg
+added	M868X62		Other osteomyelitis, left lower leg
+added	M868X69		Other osteomyelitis, unspecified lower leg
+added	M868X71		Other osteomyelitis, right ankle and foot
+added	M868X72		Other osteomyelitis, left ankle and foot
+added	M868X79		Other osteomyelitis, unspecified ankle and foot
+added	M868X80		Other osteomyelitis, skull
+added	M868X81		Other osteomyelitis, face and sinuses
+added	M868X89		Other osteomyelitis, other site
+added	N99860		Intraoperative and postprocedural nipple ischemia
+added	N99861		Intraoperative and postprocedural nipple necrosis
+added	O00121		Right interstit ectopic pregnancy without uterin pregnancy
+added	O00122		Left interstit ectopic pregnancy without uterin pregnancy
+added	O00129		Unsp interstit ectopic pregnancy without uterin pregnancy
+added	O00131		Right interstit ectopic pregnancy with uterin pregnancy
+added	O00132		Left interstit ectopic pregnancy with intrauterine pregnancy
+added	O00139		Unsp interstit ectopic pregnancy with uterin pregnancy
+added	O0031		Cesarean scar ectopic pregnancy without uterin pregnancy
+added	O0032		Cesarean scar ectopic pregnancy with intrauterine pregnancy
+added	O0041		Cervical ectopic pregnancy without intrauterine pregnancy
+added	O0042		Cervical ectopic pregnancy with intrauterine pregnancy
+added	O00511		Right cornual ectopic pregnancy without uterin pregnancy
+added	O00512		Left cornual ectopic pregnancy without uterin pregnancy
+added	O00519		Unsp cornual ectopic pregnancy without uterin pregnancy
+added	O00521		Right cornual ectopic pregnancy with intrauterine pregnancy
+added	O00522		Left cornual ectopic pregnancy with intrauterine pregnancy
+added	O00529		Unspecified cornual ectopic pregnancy with uterin pregnancy
+added	O3140X0		Cont preg aft vanishing twin syn 1 fts or more,unsp tri,unsp
+added	O3140X1		Cont preg aft vanishing twin syn 1 fts or more,unsp tri,fts1
+added	O3140X2		Cont preg aft vanishing twin syn 1 fts or more,unsp tri,fts2
+added	O3140X3		Cont preg aft vanishing twin syn 1 fts or more,unsp tri,fts3
+added	O3140X4		Cont preg aft vanishing twin syn 1 fts or more,unsp tri,fts4
+added	O3140X5		Cont preg aft vanishing twin syn 1 fts or more,unsp tri,fts5
+added	O3140X9		Cont preg aft vanishing twin syn 1 fts or more,unsp tri,oth
+added	O3141X0		Cont preg aft vanishing twin syn 1 fts or more,1st tri,unsp
+added	O3141X1		Cont preg aft vanishing twin syn 1 fts or more,1st tri,fts1
+added	O3141X2		Cont preg aft vanishing twin syn 1 fts or more,1st tri,fts2
+added	O3141X3		Cont preg aft vanishing twin syn 1 fts or more,1st tri,fts3
+added	O3141X4		Cont preg aft vanishing twin syn 1 fts or more,1st tri,fts4
+added	O3141X5		Cont preg aft vanishing twin syn 1 fts or more,1st tri,fts5
+added	O3141X9		Cont preg aft vanishing twin syn 1 fts or more, 1st tri, oth
+added	O3142X0		Cont preg aft vanishing twin syn 1 fts or more,2nd tri,unsp
+added	O3142X1		Cont preg aft vanishing twin syn 1 fts or more,2nd tri,fts1
+added	O3142X2		Cont preg aft vanishing twin syn 1 fts or more,2nd tri,fts2
+added	O3142X3		Cont preg aft vanishing twin syn 1 fts or more,2nd tri,fts3
+added	O3142X4		Cont preg aft vanishing twin syn 1 fts or more,2nd tri,fts4
+added	O3142X5		Cont preg aft vanishing twin syn 1 fts or more,2nd tri,fts5
+added	O3142X9		Cont preg aft vanishing twin syn 1 fts or more, 2nd tri, oth
+added	O3143X0		Cont preg aft vanishing twin syn 1 fts or more,3rd tri,unsp
+added	O3143X1		Cont preg aft vanishing twin syn 1 fts or more,3rd tri,fts1
+added	O3143X2		Cont preg aft vanishing twin syn 1 fts or more,3rd tri,fts2
+added	O3143X3		Cont preg aft vanishing twin syn 1 fts or more,3rd tri,fts3
+added	O3143X4		Cont preg aft vanishing twin syn 1 fts or more,3rd tri,fts4
+added	O3143X5		Cont preg aft vanishing twin syn 1 fts or more,3rd tri,fts5
+added	O3143X9		Cont preg aft vanishing twin syn 1 fts or more, 3rd tri, oth
+added	Q87A		Loeys-Dietz syndrome
+added	QA171		Lynch syndrome
+added	QA1790		Familial cancer syndrome with pathogenic BRCA1 mutation
+added	QA1791		Familial cancer syndrome with pathogenic BRCA2 mutation
+added	QA1792		Li Fraumeni syndrome
+added	QA1798		Other inherited neoplm predisposition synd of mult systems
+added	R7872		Abnormal gadolinium level in blood
+added	T52811A		Toxic effect of alkenes, accidental (unintentional), init
+added	T52811D		Toxic effect of alkenes, accidental (unintentional), subs
+added	T52811S		Toxic effect of alkenes, accidental (unintentional), sequela
+added	T52812A		Toxic effect of alkenes, self-harm, initial encounter
+added	T52812D		Toxic effect of alkenes, self-harm, subsequent encounter
+added	T52812S		Toxic effect of alkenes, intentional self-harm, sequela
+added	T52813A		Toxic effect of alkenes, assault, initial encounter
+added	T52813D		Toxic effect of alkenes, assault, subsequent encounter
+added	T52813S		Toxic effect of alkenes, assault, sequela
+added	T52814A		Toxic effect of alkenes, undetermined, initial encounter
+added	T52814D		Toxic effect of alkenes, undetermined, subsequent encounter
+added	T52814S		Toxic effect of alkenes, undetermined, sequela
+added	T52821A		Toxic effect of cycloparaffins, accidental, init
+added	T52821D		Toxic effect of cycloparaffins, accidental, subs
+added	T52821S		Toxic effect of cycloparaffins, accidental, sequela
+added	T52822A		Toxic effect of cycloparaffins, self-harm, initial encounter
+added	T52822D		Toxic effect of cycloparaffins, self-harm, subs
+added	T52822S		Toxic effect of cycloparaffins, self-harm, sequela
+added	T52823A		Toxic effect of cycloparaffins, assault, initial encounter
+added	T52823D		Toxic effect of cycloparaffins, assault, subs
+added	T52823S		Toxic effect of cycloparaffins, assault, sequela
+added	T52824A		Toxic effect of cycloparaffins, undetermined, init
+added	T52824D		Toxic effect of cycloparaffins, undetermined, subs
+added	T52824S		Toxic effect of cycloparaffins, undetermined, sequela
+added	T52891A		Toxic effect of other organic solvents, accidental, init
+added	T52891D		Toxic effect of other organic solvents, accidental, subs
+added	T52891S		Toxic effect of other organic solvents, accidental, sequela
+added	T52892A		Toxic effect of other organic solvents, self-harm, init
+added	T52892D		Toxic effect of other organic solvents, self-harm, subs
+added	T52892S		Toxic effect of other organic solvents, self-harm, sequela
+added	T52893A		Toxic effect of other organic solvents, assault, init
+added	T52893D		Toxic effect of other organic solvents, assault, subs
+added	T52893S		Toxic effect of other organic solvents, assault, sequela
+added	T52894A		Toxic effect of other organic solvents, undetermined, init
+added	T52894D		Toxic effect of other organic solvents, undetermined, subs
+added	T52894S		Toxic effect of other organic solvents, undet, sequela
+added	T59821A		Toxic effect of hexamethylene diisocyanate, acc, init
+added	T59821D		Toxic effect of hexamethylene diisocyanate, acc, subs
+added	T59821S		Toxic effect of hexamethylene diisocyanate, acc, sequela
+added	T59822A		Toxic effect of hexamethylene diisocyanate, self-harm, init
+added	T59822D		Toxic effect of hexamethylene diisocyanate, self-harm, subs
+added	T59822S		Toxic effect of hexamethylene diisocyanate, slf-hrm, sequela
+added	T59823A		Toxic effect of hexamethylene diisocyanate, assault, init
+added	T59823D		Toxic effect of hexamethylene diisocyanate, assault, subs
+added	T59823S		Toxic effect of hexamethylene diisocyanate, assault, sequela
+added	T59824A		Toxic effect of hexamethylene diisocyanate, undet, init
+added	T59824D		Toxic effect of hexamethylene diisocyanate, undet, subs
+added	T59824S		Toxic effect of hexamethylene diisocyanate, undet, sequela
+added	T65851A		Toxic effect of medetomidine, accidental, init
+added	T65851D		Toxic effect of medetomidine, accidental, subs
+added	T65851S		Toxic effect of medetomidine, accidental, sequela
+added	T65852A		Toxic effect of medetomidine, self-harm, initial encounter
+added	T65852D		Toxic effect of medetomidine, self-harm, subs
+added	T65852S		Toxic effect of medetomidine, intentional self-harm, sequela
+added	T65853A		Toxic effect of medetomidine, assault, initial encounter
+added	T65853D		Toxic effect of medetomidine, assault, subsequent encounter
+added	T65853S		Toxic effect of medetomidine, assault, sequela
+added	T65854A		Toxic effect of medetomidine, undetermined, init
+added	T65854D		Toxic effect of medetomidine, undetermined, subs
+added	T65854S		Toxic effect of medetomidine, undetermined, sequela
+added	Z6818		Body mass index [BMI] 18.4 or less, adult
+added	Z6819		Body mass index [BMI] 18.5-19.9, adult
+added	Z77013		Contact with and (suspected) exposure to gadolinium
+added	Z7732		Contact with and exposure to burn pits in war theater
+added	Z7733		Contact with and (suspected) exposure to Agent Orange
+added	Z7740		Contact with and exposure to unspecified blast overpressure
+added	Z7741		Contact with and exposure to low-level blast overpressure
+added	Z7742		Contact with and exposure to high-level blast overpressure
+added	Z7749		Contact with and exposure to other blast overpressure
+added	Z8617		Personal history of Clostridioides difficile infection
+added	Z878901		Personal history of social gender transition
+added	Z878902		Personal history of medical gender transition
+added	Z878903		Personal history of surgical gender transition
+added	Z878904		Personal history of intersex surgery
+added	Z878909		Personal history of unspecified gender transition
+added	Z87893		Personal history of gender detransition
+deleted	D691	Qualitative platelet defects	
+deleted	I420	Dilated cardiomyopathy	
+deleted	I428	Other cardiomyopathies	
+deleted	I498	Other specified cardiac arrhythmias	
+deleted	M722	Plantar fascial fibromatosis	
+deleted	M868X1	Other osteomyelitis, shoulder	
+deleted	M868X2	Other osteomyelitis, upper arm	
+deleted	M868X3	Other osteomyelitis, forearm	
+deleted	M868X4	Other osteomyelitis, hand	
+deleted	M868X5	Other osteomyelitis, thigh	
+deleted	M868X6	Other osteomyelitis, lower leg	
+deleted	M868X7	Other osteomyelitis, ankle and foot	
+deleted	M868X8	Other osteomyelitis, other site	
+deleted	S23420A	Sprain of sternoclavicular (joint) (ligament), init encntr	
+deleted	S23420D	Sprain of sternoclavicular (joint) (ligament), subs encntr	
+deleted	S23420S	Sprain of sternoclavicular (joint) (ligament), sequela	
+deleted	T528X1A	Toxic effect of organic solvents, accidental, init	
+deleted	T528X1D	Toxic effect of organic solvents, accidental, subs	
+deleted	T528X1S	Toxic effect of organic solvents, accidental, sequela	
+deleted	T528X2A	Toxic effect of organic solvents, self-harm, init	
+deleted	T528X2D	Toxic effect of organic solvents, self-harm, subs	
+deleted	T528X2S	Toxic effect of organic solvents, self-harm, sequela	
+deleted	T528X3A	Toxic effect of other organic solvents, assault, init encntr	
+deleted	T528X3D	Toxic effect of other organic solvents, assault, subs encntr	
+deleted	T528X3S	Toxic effect of other organic solvents, assault, sequela	
+deleted	T528X4A	Toxic effect of oth organic solvents, undetermined, init	
+deleted	T528X4D	Toxic effect of oth organic solvents, undetermined, subs	
+deleted	T528X4S	Toxic effect of oth organic solvents, undetermined, sequela	
+deleted	Z681	Body mass index [BMI] 19.9 or less, adult	
+deleted	Z87890	Personal history of sex reassignment	
+revised	L02232	Carbuncle of back [any part, except buttock]	Carbuncle of back [any part, except buttock and flank]
+revised	L03312	Cellulitis of back [any part except buttock]	Cellulitis of back [any part except buttock and flank]
+revised	L03322	Acute lymphangitis of back [any part except buttock]	Acute lymphangitis of back
+revised	Z2914	Encounter for prophylactic rabies immune globin	Encounter for prophylactic rabies immune globulin

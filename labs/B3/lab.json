@@ -1,0 +1,17 @@
+{
+  "id": "B3",
+  "title": "Two runs of one file disagree",
+  "minutes": 30,
+  "language": "python",
+  "plant": "start.patch",
+  "pytest": [
+    "parts/coding",
+    "acceptance/test_coding.py::test_cod3_single_release_form",
+    "acceptance/test_coding.py::test_cod3_validity_follows_date_of_service",
+    "acceptance/test_coding.py::test_cod3_result_is_independent_of_claim_order",
+    "acceptance/test_pipeline.py::test_p3_replay_matches_golden"
+  ],
+  "maven": [],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/"],
+  "max_files": 2
+}

@@ -1,0 +1,11 @@
+{
+  "id": "B9",
+  "title": "Zero-limit service paid",
+  "minutes": 20,
+  "language": "java",
+  "plant": "start.patch",
+  "pytest": ["acceptance/test_pipeline.py::test_p3_replay_matches_golden"],
+  "maven": ["edits:Edt3MueTest"],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/", "libs/", "parts/edits/src/test/", "parts/adjudication/src/test/"],
+  "max_files": 1
+}

@@ -1,0 +1,13 @@
+diff --git a/parts/coding/src/claims_coding/validate.py b/parts/coding/src/claims_coding/validate.py
+index 933b11b..f132e6e 100644
+--- a/parts/coding/src/claims_coding/validate.py
++++ b/parts/coding/src/claims_coding/validate.py
+@@ -10,7 +10,7 @@ def validate_dx(code: str, dos: str, registry: CodeSetRegistry) -> str | None:
+ 
+     No release in force: COD-3. Billable in some other release: COD-3 (a real code, the wrong date). Billable in none: COD-2.
+     """
+-    release = registry.release_for(dos)
++    release = registry.releases[-1]
+     if release is None:
+         return "COD-3"  # COD-3: no release in force on dos, so every code is refused
+     if is_billable(code, release.table):

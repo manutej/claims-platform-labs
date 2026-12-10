@@ -1,0 +1,16 @@
+{
+  "id": "B1",
+  "title": "Fracture claims rejected",
+  "minutes": 30,
+  "language": "python",
+  "plant": "start.patch",
+  "pytest": [
+    "acceptance/test_coding.py::test_cod1_seventh_character_and_placeholder_preserved",
+    "acceptance/test_coding.py::test_malformed_code_is_refused_and_later_claims_are_still_coded",
+    "acceptance/test_pipeline.py::test_p1_conservation",
+    "acceptance/test_pipeline.py::test_p3_replay_matches_golden"
+  ],
+  "maven": [],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/"],
+  "max_files": 1
+}

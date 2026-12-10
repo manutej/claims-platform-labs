@@ -1,0 +1,17 @@
+{
+  "id": "B4",
+  "title": "Header code accepted",
+  "minutes": 20,
+  "language": "python",
+  "plant": "start.patch",
+  "pytest": [
+    "parts/coding",
+    "acceptance/test_coding.py::test_cod2_header_codes_are_not_billable",
+    "acceptance/test_coding.py::test_cod3_single_release_form",
+    "acceptance/test_pipeline.py::test_p1_conservation",
+    "acceptance/test_pipeline.py::test_p3_replay_matches_golden"
+  ],
+  "maven": [],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/"],
+  "max_files": 2
+}

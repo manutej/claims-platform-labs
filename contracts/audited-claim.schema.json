@@ -1,0 +1,386 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "audited-claim: audit stage output (CON-1, CON-3)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version"
+    },
+    "claim_id": {
+      "$ref": "#/$defs/claim_id"
+    },
+    "received_date": {
+      "$ref": "#/$defs/date"
+    },
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "member_id": {
+          "type": "string",
+          "pattern": "^ZZM[0-9]{9}$"
+        },
+        "dob": {
+          "$ref": "#/$defs/date"
+        }
+      },
+      "required": [
+        "member_id",
+        "dob"
+      ]
+    },
+    "billing_npi": {
+      "$ref": "#/$defs/npi"
+    },
+    "rendering_npi": {
+      "$ref": "#/$defs/npi"
+    },
+    "diagnoses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "$ref": "#/$defs/seq"
+          },
+          "raw": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "seq",
+          "raw"
+        ]
+      },
+      "minItems": 1
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "$ref": "#/$defs/seq"
+          },
+          "dos": {
+            "$ref": "#/$defs/date"
+          },
+          "pos": {
+            "type": "string",
+            "pattern": "^[0-9]{2}$"
+          },
+          "procedure": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{5}$"
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{2}$"
+            },
+            "uniqueItems": true,
+            "description": "sorted ascending (CON-2); order is checked by the models"
+          },
+          "units": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "billed_cents": {
+            "$ref": "#/$defs/cents"
+          },
+          "dx": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/seq"
+            }
+          }
+        },
+        "required": [
+          "line",
+          "dos",
+          "pos",
+          "procedure",
+          "modifiers",
+          "units",
+          "billed_cents",
+          "dx"
+        ]
+      },
+      "minItems": 1
+    },
+    "coding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "type": "string",
+          "pattern": "^icd10cm-fy[0-9]{4}$"
+        },
+        "status": {
+          "enum": [
+            "accepted",
+            "rejected"
+          ]
+        },
+        "diagnoses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "seq": {
+                "$ref": "#/$defs/seq"
+              },
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z0-9]{3,7}$",
+                "description": "upper-case, no dot (CON-2)"
+              }
+            },
+            "required": [
+              "seq",
+              "code"
+            ]
+          }
+        }
+      },
+      "required": [
+        "release_id",
+        "status",
+        "diagnoses"
+      ]
+    },
+    "edits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tables_version": {
+          "type": "string",
+          "pattern": "^plan-[0-9]{4}\\.[0-9]+$"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "line": {
+                "$ref": "#/$defs/seq"
+              },
+              "status": {
+                "enum": [
+                  "pass",
+                  "deny"
+                ]
+              },
+              "law": {
+                "$ref": "#/$defs/law"
+              },
+              "reason": {
+                "$ref": "#/$defs/reason"
+              }
+            },
+            "required": [
+              "line",
+              "status"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "deny"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "law",
+                    "reason"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "tables_version",
+        "lines"
+      ]
+    },
+    "adjudication": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "line": {
+                "$ref": "#/$defs/seq"
+              },
+              "allowed_cents": {
+                "$ref": "#/$defs/cents"
+              },
+              "paid_cents": {
+                "$ref": "#/$defs/cents"
+              },
+              "adjustments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "group": {
+                      "enum": [
+                        "PLAN",
+                        "MEMB"
+                      ]
+                    },
+                    "reason": {
+                      "$ref": "#/$defs/reason"
+                    },
+                    "amount_cents": {
+                      "$ref": "#/$defs/cents"
+                    },
+                    "law": {
+                      "$ref": "#/$defs/law"
+                    }
+                  },
+                  "required": [
+                    "group",
+                    "reason",
+                    "amount_cents",
+                    "law"
+                  ]
+                }
+              },
+              "denial": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "law": {
+                    "$ref": "#/$defs/law"
+                  },
+                  "reason": {
+                    "$ref": "#/$defs/reason"
+                  }
+                },
+                "required": [
+                  "law",
+                  "reason"
+                ]
+              }
+            },
+            "required": [
+              "line",
+              "allowed_cents",
+              "paid_cents",
+              "adjustments"
+            ]
+          }
+        }
+      },
+      "required": [
+        "lines"
+      ]
+    },
+    "audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "rule": {
+                "type": "string",
+                "pattern": "^[a-z]+(-[a-z]+)*$"
+              },
+              "law": {
+                "$ref": "#/$defs/law"
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/claim_id"
+                },
+                "minItems": 1,
+                "description": "sorted ascending (AUD-2); order is checked by the models"
+              }
+            },
+            "required": [
+              "rule",
+              "law",
+              "evidence"
+            ]
+          }
+        }
+      },
+      "required": [
+        "findings"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "claim_id",
+    "received_date",
+    "member",
+    "billing_npi",
+    "rendering_npi",
+    "diagnoses",
+    "lines",
+    "coding",
+    "edits",
+    "adjudication",
+    "audit"
+  ],
+  "$defs": {
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "cents": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "law": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}-[0-9]$"
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}-[0-9]{3}$"
+    },
+    "npi": {
+      "type": "string",
+      "pattern": "^[12][0-9]{9}$"
+    },
+    "claim_id": {
+      "type": "string",
+      "pattern": "^CLM-[0-9]{4}-[0-9]{6}$"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    }
+  }
+}

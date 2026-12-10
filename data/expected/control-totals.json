@@ -1,0 +1,250 @@
+{
+  "members": {
+    "ZZM000000001": {
+      "MEMB_cents": 4209,
+      "PLAN_cents": 1888,
+      "billed_cents": 22934,
+      "paid_cents": 16837
+    },
+    "ZZM000000002": {
+      "MEMB_cents": 2460,
+      "PLAN_cents": 2385,
+      "billed_cents": 14685,
+      "paid_cents": 9840
+    },
+    "ZZM000000003": {
+      "MEMB_cents": 3798,
+      "PLAN_cents": 0,
+      "billed_cents": 37980,
+      "paid_cents": 34182
+    },
+    "ZZM000000004": {
+      "MEMB_cents": 2036,
+      "PLAN_cents": 90,
+      "billed_cents": 10269,
+      "paid_cents": 8143
+    },
+    "ZZM000000005": {
+      "MEMB_cents": 1500,
+      "PLAN_cents": 1685,
+      "billed_cents": 9185,
+      "paid_cents": 6000
+    },
+    "ZZM000000006": {
+      "MEMB_cents": 2357,
+      "PLAN_cents": 1805,
+      "billed_cents": 25383,
+      "paid_cents": 21221
+    },
+    "ZZM000000007": {
+      "MEMB_cents": 1180,
+      "PLAN_cents": 625,
+      "billed_cents": 6525,
+      "paid_cents": 4720
+    },
+    "ZZM000000008": {
+      "MEMB_cents": 21959,
+      "PLAN_cents": 29822,
+      "billed_cents": 139619,
+      "paid_cents": 87838
+    },
+    "ZZM000000009": {
+      "MEMB_cents": 27328,
+      "PLAN_cents": 5379,
+      "billed_cents": 38139,
+      "paid_cents": 5432
+    },
+    "ZZM000000010": {
+      "MEMB_cents": 15925,
+      "PLAN_cents": 267654,
+      "billed_cents": 347281,
+      "paid_cents": 63702
+    },
+    "ZZM000000011": {
+      "MEMB_cents": 13540,
+      "PLAN_cents": 18791,
+      "billed_cents": 86491,
+      "paid_cents": 54160
+    },
+    "ZZM000000012": {
+      "MEMB_cents": 7281,
+      "PLAN_cents": 8501,
+      "billed_cents": 60168,
+      "paid_cents": 44386
+    },
+    "ZZM000000013": {
+      "MEMB_cents": 6473,
+      "PLAN_cents": 34692,
+      "billed_cents": 67058,
+      "paid_cents": 25893
+    },
+    "ZZM000000014": {
+      "MEMB_cents": 13629,
+      "PLAN_cents": 3609,
+      "billed_cents": 17238,
+      "paid_cents": 0
+    },
+    "ZZM000000015": {
+      "MEMB_cents": 15046,
+      "PLAN_cents": 14806,
+      "billed_cents": 103562,
+      "paid_cents": 73710
+    },
+    "ZZM000000016": {
+      "MEMB_cents": 4389,
+      "PLAN_cents": 15675,
+      "billed_cents": 37618,
+      "paid_cents": 17554
+    },
+    "ZZM000000017": {
+      "MEMB_cents": 13882,
+      "PLAN_cents": 16270,
+      "billed_cents": 85030,
+      "paid_cents": 54878
+    },
+    "ZZM000000018": {
+      "MEMB_cents": 33863,
+      "PLAN_cents": 43391,
+      "billed_cents": 254286,
+      "paid_cents": 177032
+    },
+    "ZZM000000019": {
+      "MEMB_cents": 17457,
+      "PLAN_cents": 9168,
+      "billed_cents": 96455,
+      "paid_cents": 69830
+    },
+    "ZZM000000020": {
+      "MEMB_cents": 8051,
+      "PLAN_cents": 3632,
+      "billed_cents": 37590,
+      "paid_cents": 25907
+    },
+    "ZZM000000021": {
+      "MEMB_cents": 6186,
+      "PLAN_cents": 10122,
+      "billed_cents": 71982,
+      "paid_cents": 55674
+    },
+    "ZZM000000022": {
+      "MEMB_cents": 3607,
+      "PLAN_cents": 0,
+      "billed_cents": 18036,
+      "paid_cents": 14429
+    },
+    "ZZM000000023": {
+      "MEMB_cents": 13210,
+      "PLAN_cents": 0,
+      "billed_cents": 26050,
+      "paid_cents": 12840
+    },
+    "ZZM000000024": {
+      "MEMB_cents": 940,
+      "PLAN_cents": 3319,
+      "billed_cents": 12719,
+      "paid_cents": 8460
+    },
+    "ZZM000000025": {
+      "MEMB_cents": 36744,
+      "PLAN_cents": 13101,
+      "billed_cents": 196821,
+      "paid_cents": 146976
+    },
+    "ZZM000000026": {
+      "MEMB_cents": 16200,
+      "PLAN_cents": 13689,
+      "billed_cents": 94689,
+      "paid_cents": 64800
+    },
+    "ZZM000000027": {
+      "MEMB_cents": 10134,
+      "PLAN_cents": 454,
+      "billed_cents": 11794,
+      "paid_cents": 1206
+    },
+    "ZZM000000028": {
+      "MEMB_cents": 2154,
+      "PLAN_cents": 706,
+      "billed_cents": 11475,
+      "paid_cents": 8615
+    },
+    "ZZM000000029": {
+      "MEMB_cents": 20859,
+      "PLAN_cents": 307248,
+      "billed_cents": 411542,
+      "paid_cents": 83435
+    },
+    "ZZM000000030": {
+      "MEMB_cents": 5380,
+      "PLAN_cents": 7506,
+      "billed_cents": 57714,
+      "paid_cents": 44828
+    },
+    "ZZM000000031": {
+      "MEMB_cents": 8202,
+      "PLAN_cents": 8690,
+      "billed_cents": 49700,
+      "paid_cents": 32808
+    },
+    "ZZM000000032": {
+      "MEMB_cents": 15771,
+      "PLAN_cents": 6706,
+      "billed_cents": 85561,
+      "paid_cents": 63084
+    },
+    "ZZM000000033": {
+      "MEMB_cents": 25012,
+      "PLAN_cents": 21696,
+      "billed_cents": 172695,
+      "paid_cents": 125987
+    },
+    "ZZM000000034": {
+      "MEMB_cents": 17450,
+      "PLAN_cents": 27499,
+      "billed_cents": 114749,
+      "paid_cents": 69800
+    },
+    "ZZM000000035": {
+      "MEMB_cents": 6695,
+      "PLAN_cents": 6718,
+      "billed_cents": 40194,
+      "paid_cents": 26781
+    },
+    "ZZM000000036": {
+      "MEMB_cents": 17687,
+      "PLAN_cents": 183536,
+      "billed_cents": 292994,
+      "paid_cents": 91771
+    },
+    "ZZM000000037": {
+      "MEMB_cents": 8567,
+      "PLAN_cents": 17106,
+      "billed_cents": 59937,
+      "paid_cents": 34264
+    },
+    "ZZM000000038": {
+      "MEMB_cents": 21758,
+      "PLAN_cents": 17140,
+      "billed_cents": 125930,
+      "paid_cents": 87032
+    },
+    "ZZM000000039": {
+      "MEMB_cents": 2127,
+      "PLAN_cents": 12009,
+      "billed_cents": 30280,
+      "paid_cents": 16144
+    },
+    "ZZM000000042": {
+      "MEMB_cents": 34180,
+      "PLAN_cents": 41188,
+      "billed_cents": 212088,
+      "paid_cents": 136720
+    }
+  },
+  "plan": {
+    "MEMB_cents": 489226,
+    "PLAN_cents": 1178301,
+    "billed_cents": 3594446,
+    "paid_cents": 1926919
+  }
+}

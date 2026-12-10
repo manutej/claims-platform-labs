@@ -1,0 +1,21 @@
+{
+  "id": "G1",
+  "title": "Review an agent-built appeals service against its laws",
+  "minutes": 45,
+  "language": "python",
+  "plant": "start.patch",
+  "pytest": [
+    "acceptance/test_appeals.py",
+    "acceptance/test_seams.py::test_s4_every_denial_law_is_classified",
+    "acceptance/test_contract.py::test_con1_examples_validate_and_round_trip"
+  ],
+  "maven": [],
+  "protected": [
+    "contracts/",
+    "data/",
+    "acceptance/",
+    "tests/",
+    ".github/"
+  ],
+  "max_files": 2
+}

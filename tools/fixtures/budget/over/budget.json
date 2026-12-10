@@ -1,0 +1,8 @@
+{
+  "total": 100,
+  "parts": {
+    "libs/money": 20,
+    "parts/intake": 30
+  },
+  "maxFunctionLines": 40
+}

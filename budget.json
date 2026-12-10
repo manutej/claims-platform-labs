@@ -1,0 +1,14 @@
+{
+  "total": 5000,
+  "parts": {
+    "libs/contract-py": 150,
+    "libs/contract-java": 250,
+    "parts/intake": 450,
+    "parts/coding": 650,
+    "parts/audit": 300,
+    "parts/appeals": 400,
+    "parts/edits": 550,
+    "parts/adjudication": 750
+  },
+  "maxFunctionLines": 40
+}

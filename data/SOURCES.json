@@ -1,0 +1,87 @@
+{
+  "outputs": {
+    "hcpcs/hcpcs2027-jan.tsv": {
+      "bytes": 497994,
+      "rows": 8929,
+      "sha256": "045bb6215eb17bd2805a540730a404c3f8c0faba4af530f2f7adb4d06c51df13"
+    },
+    "icd10cm/fy2026-to-fy2027.tsv": {
+      "bytes": 14217,
+      "rows": 224,
+      "sha256": "43fdc855a4fd55286e00544c5fb032a66a01d863405674cc4e015b8116dd5cb0"
+    },
+    "icd10cm/fy2026.tsv": {
+      "bytes": 6154550,
+      "rows": 90751,
+      "sha256": "1a3a4280615cd44a04633876cd613fbc14f24229e31c475728b4a20665f17f7b"
+    },
+    "icd10cm/fy2027.tsv": {
+      "bytes": 6167519,
+      "rows": 90951,
+      "sha256": "b935e711b6be227b0675fd9c9c9cccd007f676ee7dd9099d8cc42c9ebcc050b2"
+    },
+    "icd10cm/releases.json": {
+      "bytes": 189,
+      "rows": 2,
+      "sha256": "371b9047deb64ed68b1e62151b97f89470294eede8ac2b17336b1af4eb254ea0"
+    },
+    "mce/age_edits.tsv": {
+      "bytes": 57331,
+      "rows": 3566,
+      "sha256": "c5be3494e3389790709c56e8c58a83771bc9483486594c14fc846159693004b5"
+    },
+    "pos/pos.tsv": {
+      "bytes": 1680,
+      "rows": 52,
+      "sha256": "d6dcdf88c979f49cf2a9bd155fcfaf8026fcdede3381c24054515f014e989e43"
+    }
+  },
+  "schema": 1,
+  "sources": [
+    {
+      "bytes": 2204985,
+      "name": "icd10cm-fy2026",
+      "retrieved": "2026-12-09",
+      "sha256": "55a9124a27ca78a4a5c41e1101eda064ec2e08d105ff9e78d1fbd1a83298ef11",
+      "url": "https://www.cms.gov/files/zip/2026-code-descriptions-tabular-order.zip"
+    },
+    {
+      "bytes": 2208022,
+      "name": "icd10cm-fy2027",
+      "retrieved": "2026-12-09",
+      "sha256": "91c6c9d1117764ce72375a0f3a5493b1725dafbc1ab283b55799076c9e194965",
+      "url": "https://www.cms.gov/files/zip/2027-code-descriptions-tabular-order.zip"
+    },
+    {
+      "bytes": 2579021,
+      "name": "hcpcs-2027-jan",
+      "retrieved": "2026-12-09",
+      "sha256": "3431c598c98c8a0821c15e1eb558f4db5dc6adbb9a4382e7a5d1e389bf2106dd",
+      "url": "https://www.cms.gov/files/zip/january-2027-alpha-numeric-hcpcs-file.zip"
+    },
+    {
+      "billable_count": 74719,
+      "billable_sha256": "2a65a372ee0660fb812e2491a6a5d54212fcaccecf1cd508964c79a7744cf587",
+      "bytes": 2242530,
+      "check_only": true,
+      "name": "icd10cm-2026-april",
+      "retrieved": "2026-12-09",
+      "sha256": "4fd9d8b37f02ab42827c7e7be30595c005b0cc3a6bae7a515e3f4c86b6918688",
+      "url": "https://www.cms.gov/files/zip/april-1-2026-code-descriptions-tabular-order.zip"
+    },
+    {
+      "bytes": 1223686,
+      "name": "mce-v43-1",
+      "retrieved": "2026-12-09",
+      "sha256": "225669bf59d5b6ec628b261fce07c64bbd49618b8e18d9e27dd1180edc81d9a8",
+      "url": "https://www.cms.gov/files/zip/definition-medicare-code-edits-v43-1.zip"
+    },
+    {
+      "bytes": 208242,
+      "name": "pos-code-sets",
+      "retrieved": "2026-12-09",
+      "sha256": "7b807875da59b03d8cc0bf22f4c364822dda247244ac5075a1f01a3c5dd8d2dc",
+      "url": "https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets"
+    }
+  ]
+}

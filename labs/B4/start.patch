@@ -1,0 +1,39 @@
+diff --git a/parts/coding/src/claims_coding/codeset.py b/parts/coding/src/claims_coding/codeset.py
+index dab1f35..feeb55e 100644
+--- a/parts/coding/src/claims_coding/codeset.py
++++ b/parts/coding/src/claims_coding/codeset.py
+@@ -13,11 +13,11 @@ from pathlib import Path
+ def _billable_codes(table: Path) -> frozenset[str]:
+     """Read one release table (``code``, ``code_dotted``, ``billable``, ``short_description``, tab separated).
+ 
+-    Returns the codes whose ``billable`` flag is 1.
++    Returns the codes in the table.
+     """
+     with table.open(encoding="utf-8", newline="") as handle:
+         rows = csv.DictReader(handle, delimiter="\t")
+-        return frozenset(row["code"] for row in rows if row["billable"] == "1")
++        return frozenset(row["code"] for row in rows)
+ 
+ 
+ def is_billable(code: str, table: Path) -> bool:
+diff --git a/parts/coding/tests/test_codeset.py b/parts/coding/tests/test_codeset.py
+new file mode 100644
+index 0000000..bf4ce4a
+--- /dev/null
++++ b/parts/coding/tests/test_codeset.py
+@@ -0,0 +1,15 @@
++"""COD-2: the release table loader."""
++
++from __future__ import annotations
++
++from pathlib import Path
++
++from claims_coding.codeset import is_billable
++
++FY2026 = Path(__file__).resolve().parents[3] / "data" / "icd10cm" / "fy2026.tsv"
++
++
++def test_loads_release() -> None:
++    assert is_billable("E1165", FY2026)
++    assert is_billable("S72001A", FY2026)
++    assert not is_billable("ZZZ99", FY2026)

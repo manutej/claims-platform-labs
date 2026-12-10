@@ -1,0 +1,6 @@
+# FICTIONAL. Quillfeather Health Plan is not a real plan. Not CMS, NCCI, MUE or X12 data.
+plan_id,network,deductible_cents,coinsurance_bps
+QF-STANDARD,in,50000,2000
+QF-STANDARD,out,100000,3500
+QF-PLUS,in,25000,1000
+QF-PLUS,out,50000,3000

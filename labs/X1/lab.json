@@ -1,0 +1,12 @@
+{
+  "id": "X1",
+  "title": "One lint and type configuration, then a bounded agent clean-up",
+  "minutes": 40,
+  "language": "python",
+  "plant": "start.patch",
+  "pytest": ["acceptance/test_pipeline.py::test_p3_replay_matches_golden", "parts/intake"],
+  "maven": [],
+  "extra": ["python3 -I labs/X1/check_x1.py"],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "acceptance/", "tests/", "parts/intake/tests/", "parts/coding/", "parts/audit/", "parts/edits/", "parts/adjudication/", "libs/"],
+  "max_files": 12
+}

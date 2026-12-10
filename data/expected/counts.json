@@ -1,0 +1,29 @@
+{
+  "adjudication": {
+    "denied_lines": 18,
+    "in": 215,
+    "out": 215
+  },
+  "audit": {
+    "claims_with_findings": 9,
+    "findings": 2,
+    "in": 215,
+    "out": 215
+  },
+  "claims_in": 236,
+  "coding": {
+    "in": 227,
+    "out": 215,
+    "rejected": 12
+  },
+  "edits": {
+    "denied_lines": 13,
+    "in": 215,
+    "out": 215
+  },
+  "intake": {
+    "in": 236,
+    "out": 227,
+    "rejected": 9
+  }
+}

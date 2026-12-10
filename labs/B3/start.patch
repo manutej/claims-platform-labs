@@ -1,0 +1,24 @@
+diff --git a/parts/coding/src/claims_coding/codeset.py b/parts/coding/src/claims_coding/codeset.py
+index dab1f35..1ba7c03 100644
+--- a/parts/coding/src/claims_coding/codeset.py
++++ b/parts/coding/src/claims_coding/codeset.py
+@@ -20,13 +20,18 @@ def _billable_codes(table: Path) -> frozenset[str]:
+         return frozenset(row["code"] for row in rows if row["billable"] == "1")
+ 
+ 
++_ANSWERS: dict[str, bool] = {}
++
++
+ def is_billable(code: str, table: Path) -> bool:
+     """COD-2: a code is valid only if the release table has it with billable = 1.
+ 
+     A header (flag 0) and a code missing from the table are both not billable.
+     COD-3, single-release form: validity follows the one table we are given.
+     """
+-    return code in _billable_codes(table)
++    if code not in _ANSWERS:
++        _ANSWERS[code] = code in _billable_codes(table)
++    return _ANSWERS[code]
+ 
+ 
+ @dataclass(frozen=True)

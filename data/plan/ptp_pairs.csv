@@ -1,0 +1,32 @@
+# FICTIONAL. Quillfeather Health Plan is not a real plan. Not CMS, NCCI, MUE or X12 data.
+column1,column2,effective_date,deletion_date,modifier_indicator,rationale
+ZZ120,ZZ121,2025-10-01,,0,fictional bundle never bypassed
+ZZ130,ZZ131,2025-10-01,2026-06-30,1,fictional bundle deleted mid period
+ZZ140,ZZ141,2025-10-01,,1,fictional bundle bypass allowed
+ZZ150,ZZ151,2025-10-01,2025-10-01,9,fictional bundle deleted on its first day
+ZZ100,ZZ101,2025-10-01,,0,fictional bundle rule 5
+ZZ101,ZZ102,2025-10-01,,1,fictional bundle rule 6
+ZZ102,ZZ103,2025-10-01,,1,fictional bundle rule 7
+ZZ103,ZZ110,2025-10-01,,0,fictional bundle rule 8
+ZZ110,ZZ111,2026-01-01,,1,fictional bundle rule 9
+ZZ111,ZZ112,2025-10-01,,1,fictional bundle rule 10
+ZZ112,ZZ122,2025-10-01,,0,fictional bundle rule 11
+ZZ122,ZZ123,2025-10-01,,1,fictional bundle rule 12
+ZZ123,ZZ132,2025-10-01,2026-03-31,1,fictional bundle rule 13
+ZZ132,ZZ142,2026-01-01,,0,fictional bundle rule 14
+ZZ142,ZZ152,2025-10-01,,1,fictional bundle rule 15
+ZZ152,ZZ200,2025-10-01,,1,fictional bundle rule 16
+ZZ200,ZZ201,2025-10-01,,0,fictional bundle rule 17
+ZZ201,ZZ202,2025-10-01,,1,fictional bundle rule 18
+ZZ202,ZZ203,2026-01-01,,1,fictional bundle rule 19
+ZZ203,ZZ210,2025-10-01,,0,fictional bundle rule 20
+ZZ210,ZZ211,2025-10-01,,1,fictional bundle rule 21
+ZZ211,ZZ220,2025-10-01,2026-03-31,1,fictional bundle rule 22
+ZZ220,ZZ221,2025-10-01,,0,fictional bundle rule 23
+ZZ221,ZZ300,2026-01-01,,1,fictional bundle rule 24
+ZZ300,ZZ301,2025-10-01,,1,fictional bundle rule 25
+ZZ301,ZZ302,2025-10-01,,0,fictional bundle rule 26
+ZZ302,ZZ303,2025-10-01,,1,fictional bundle rule 27
+ZZ303,ZZ311,2025-10-01,,1,fictional bundle rule 28
+ZZ311,ZZ312,2026-01-01,,0,fictional bundle rule 29
+ZZ312,ZZ320,2025-10-01,,1,fictional bundle rule 30

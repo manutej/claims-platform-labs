@@ -1,0 +1,16 @@
+{
+  "id": "S0",
+  "title": "Set up, then ask three domain questions",
+  "minutes": 15,
+  "language": "both",
+  "plant": null,
+  "pytest": [
+    "parts/intake/tests/test_intake_smoke.py"
+  ],
+  "maven": [],
+  "extra": [
+    "./lab doctor"
+  ],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/", "parts/", "libs/", "spec/"],
+  "max_files": 0
+}

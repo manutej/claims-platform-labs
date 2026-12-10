@@ -1,0 +1,13 @@
+diff --git a/parts/edits/src/main/java/lab/claims/edits/PtpEdit.java b/parts/edits/src/main/java/lab/claims/edits/PtpEdit.java
+index 99288a7..90f297a 100644
+--- a/parts/edits/src/main/java/lab/claims/edits/PtpEdit.java
++++ b/parts/edits/src/main/java/lab/claims/edits/PtpEdit.java
+@@ -50,7 +50,7 @@ public final class PtpEdit {
+ 
+     /** EDT-2: a column-two denial is lifted only when the pair's indicator is 1 and a bypass modifier is present. */
+     static boolean bypassLifts(PtpTable.Pair pair, boolean bypassModifierPresent) {
+-        return pair.allowsBypass() && bypassModifierPresent;
++        return bypassModifierPresent;
+     }
+ 
+     /** EDT-2: a standing denial is {@code EDT-2/PLAN-111} when a bypass modifier was tried, else {@code EDT-1/PLAN-110}. */

@@ -1,0 +1,13 @@
+diff --git a/parts/intake/src/claims_intake/cli.py b/parts/intake/src/claims_intake/cli.py
+index 3d4eb31..4ac3146 100644
+--- a/parts/intake/src/claims_intake/cli.py
++++ b/parts/intake/src/claims_intake/cli.py
+@@ -59,7 +59,7 @@ def run(lines: list[str], profile: str, table: procedure.Windows, rejects: Any)
+         law = verdict[index]
+         if law is not None:
+             rejects.write(reject_record(claim["claim_id"], law))
+-            log.warn_reject(claim["claim_id"], law)
++            log.warn_reject(claim["claim_id"], f"{law}: {claim}")
+         else:
+             sys.stdout.write(dumps(Claim.model_validate(claim).model_dump(mode="json")))
+     return 0

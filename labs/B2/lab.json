@@ -1,0 +1,16 @@
+{
+  "id": "B2",
+  "title": "September resubmissions rejected",
+  "minutes": 35,
+  "language": "python",
+  "plant": "start.patch",
+  "pytest": [
+    "acceptance/test_coding.py::test_cod3_validity_follows_date_of_service",
+    "acceptance/test_coding.py::test_cod3_release_follows_line_dos_not_received_date",
+    "acceptance/test_pipeline.py::test_p1_conservation",
+    "acceptance/test_pipeline.py::test_p3_replay_matches_golden"
+  ],
+  "maven": [],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/"],
+  "max_files": 1
+}

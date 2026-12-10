@@ -1,0 +1,17 @@
+{
+  "id": "B5",
+  "title": "17-year-olds fail the age edit",
+  "minutes": 25,
+  "language": "python",
+  "plant": "start.patch",
+  "pytest": [
+    "acceptance/test_coding.py::test_cod5_age_boundaries_and_leap_day",
+    "acceptance/test_pipeline.py::test_p3_replay_matches_golden"
+  ],
+  "maven": [],
+  "extra": [
+    "mkdir -p out && rm -f out/b5-rejects.jsonl && ./lab run coding --reference data --rejects out/b5-rejects.jsonl < labs/B5/well-child.jsonl > out/b5-coded.jsonl && [ \"$(grep -c . out/b5-rejects.jsonl)\" = 1 ] && grep -q CLM-2026-000903 out/b5-rejects.jsonl && [ \"$(grep -c . out/b5-coded.jsonl)\" = 2 ]"
+  ],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/"],
+  "max_files": 1
+}

@@ -1,0 +1,15 @@
+diff --git a/parts/coding/src/claims_coding/age.py b/parts/coding/src/claims_coding/age.py
+index eb2aff1..69cff6e 100644
+--- a/parts/coding/src/claims_coding/age.py
++++ b/parts/coding/src/claims_coding/age.py
+@@ -18,9 +18,7 @@ RANGES = {
+ 
+ def age_on(dob: str, dos: str) -> int:
+     """COD-5: birthdays reached on or before dos. A 29 February birthday counts on 1 March in a common year."""
+-    born, served = date.fromisoformat(dob), date.fromisoformat(dos)
+-    before_birthday = (served.month, served.day) < (born.month, born.day)
+-    return served.year - born.year - before_birthday
++    return (date.fromisoformat(dos) - date.fromisoformat(dob)).days // 365
+ 
+ 
+ @cache

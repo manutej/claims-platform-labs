@@ -1,0 +1,31 @@
+diff --git a/.github/instructions/java.instructions.md b/.github/instructions/java.instructions.md
+deleted file mode 100644
+index c730473..0000000
+--- a/.github/instructions/java.instructions.md
++++ /dev/null
+@@ -1,9 +0,0 @@
+----
+-applyTo: "parts/**/*.java"
+-description: "Java rules for edits and adjudication"
+----
+-- Java 21, built with Maven through `./mvnw`. Run tests with `./lab test`.
+-- One static method per law. Its Javadoc starts `<LAW-ID>: <the law in one sentence>`.
+-- Records come from `lab.claims.contract`. Money is `long` cents through `Money` (G-2); no floating point.
+-- Tests are JUnit 5, named `<LawId><What>Test`, for example `Edt2ModifierTest`.
+-- Expected values come from the law's Yes and No examples, never from running the code.
+diff --git a/.github/instructions/python.instructions.md b/.github/instructions/python.instructions.md
+deleted file mode 100644
+index 6383915..0000000
+--- a/.github/instructions/python.instructions.md
++++ /dev/null
+@@ -1,10 +0,0 @@
+----
+-applyTo: "parts/**/*.py"
+-description: "Python rules for intake, coding and audit"
+----
+-- Python 3.12. New or changed functions have full type hints.
+-- One small pure function per law. Its docstring starts `<LAW-ID>: <the law in one sentence>`.
+-- Records are the models in `claims_contract`. Do not pass raw dicts between functions.
+-- Tests are pytest, in `parts/<part>/tests/`, named `test_<law id>_<what>`.
+-  Expected values come from the law's Yes and No examples in `spec/ONTOLOGY.md`, never from running the code.
+-- Run tests with `./lab test`. Do not fix lint or type findings outside the function you are changing.

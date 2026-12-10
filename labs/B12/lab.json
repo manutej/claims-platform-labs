@@ -1,0 +1,12 @@
+{
+  "id": "B12",
+  "title": "Control total off by cents",
+  "minutes": 30,
+  "language": "java",
+  "plant": "start.patch",
+  "pytest": ["acceptance/test_pipeline.py::test_p2_control_totals", "acceptance/test_pipeline.py::test_p3_replay_matches_golden"],
+  "maven": ["adjudication:Adj3BenefitsTest", "adjudication:G2MoneyTest"],
+  "protected": ["contracts/", "data/expected/", "data/plan/", "data/icd10cm/", "data/hcpcs/", "data/mce/", "data/pos/", "acceptance/", "tests/", "libs/", "parts/edits/src/test/", "parts/adjudication/src/test/"],
+  "max_files": 1,
+  "extra": ["! grep -q 'Math.round(' parts/adjudication/src/main/java/lab/claims/adjudication/Benefits.java"]
+}

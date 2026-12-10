@@ -1,0 +1,376 @@
+diff --git a/acceptance/test_appeals.py b/acceptance/test_appeals.py
+new file mode 100644
+index 0000000..10149d2
+--- /dev/null
++++ b/acceptance/test_appeals.py
+@@ -0,0 +1,147 @@
++"""Acceptance tests for the appeals service: APL-1 to APL-3 (spec/ONTOLOGY.md, APL section).
++
++Black box over the service's public functions. Expected values come from the law Yes/No examples and from
++data/fixtures/appeals.jsonl with the committed Java output in data/expected/readjudicated.jsonl.
++"""
++
++from __future__ import annotations
++
++import json
++import sys
++from pathlib import Path
++from typing import Any
++
++REPO = Path(__file__).resolve().parent.parent
++sys.path.insert(0, str(REPO / "parts" / "appeals" / "src"))
++
++from claims_appeals.decide import AppealService, load_table  # noqa: E402
++
++PLAN = REPO / "data" / "plan"
++DENIED_ADJ1 = {
++    "line": 1,
++    "paid_cents": 0,
++    "denial": {"law": "ADJ-1", "reason": "PLAN-129"},
++    "adjustments": [],
++}
++DENIED_EDT2 = {
++    "line": 1,
++    "paid_cents": 0,
++    "denial": {"law": "EDT-2", "reason": "PLAN-111"},
++    "adjustments": [],
++}
++
++
++def _appeal(
++    decision: str,
++    filed: str,
++    evidence: dict[str, Any],
++    appeal_id: str = "APL-2027-0001",
++) -> dict[str, Any]:
++    return {
++        "schema_version": "1.0",
++        "appeal_id": appeal_id,
++        "claim_id": "CLM-2026-000145",
++        "line": 1,
++        "decision_date": decision,
++        "filed_date": filed,
++        "evidence": evidence,
++    }
++
++
++def _service() -> AppealService:
++    return AppealService(load_table(PLAN / "appealable_laws.csv"))
++
++
++def test_apl1_window_boundary() -> None:
++    proof = {"proof_of_receipt_date": "2026-11-03"}
++    # APL-1 Yes: decision 2026-11-10, filed 2027-05-09 (day 180): considered.
++    day180 = _service().submit(
++        _appeal("2026-11-10", "2027-05-09", proof), DENIED_ADJ1, 14800
++    )
++    assert day180["outcome"] == "overturned", (
++        f"day 180 was {day180['outcome']}, expected it considered"
++    )
++    # APL-1 No: filed 2027-05-10 (day 181): dismissed with APL-1.
++    day181 = _service().submit(
++        _appeal("2026-11-10", "2027-05-10", proof), DENIED_ADJ1, 14800
++    )
++    assert (day181["outcome"], day181["law"]) == ("dismissed", "APL-1")
++
++
++def test_apl2_decision_table() -> None:
++    proof = {"proof_of_receipt_date": "2026-11-03"}
++    # APL-2 Yes: denied under ADJ-1 with proof_of_receipt_date: overturned.
++    assert (
++        _service().submit(
++            _appeal("2026-11-10", "2026-11-24", proof), DENIED_ADJ1, 14800
++        )["outcome"]
++        == "overturned"
++    )
++    # APL-2: ADJ-1 without the evidence field the table names: upheld.
++    note = {"note": "please recheck"}
++    assert (
++        _service().submit(
++            _appeal("2026-11-10", "2026-11-24", note), DENIED_ADJ1, 14800
++        )["outcome"]
++        == "upheld"
++    )
++    # APL-2: a non-appealable law (EDT-2) is dismissed with APL-2, PLAN-302.
++    result = _service().submit(
++        _appeal("2026-11-10", "2026-11-24", note), DENIED_EDT2, 14800
++    )
++    assert (result["outcome"], result["law"], result["reason"]) == (
++        "dismissed",
++        "APL-2",
++        "PLAN-302",
++    )
++    # APL-2: an appeal of a paid line is dismissed with APL-2, PLAN-302, net 0.
++    paid = {"line": 1, "paid_cents": 1080, "adjustments": []}
++    result = _service().submit(_appeal("2026-11-10", "2026-11-24", note), paid, 1080)
++    assert (result["outcome"], result["law"], result["reason"]) == (
++        "dismissed",
++        "APL-2",
++        "PLAN-302",
++    )
++    assert result["net_cents"] == 0
++
++
++def test_apl3_overturn_is_idempotent_and_balanced() -> None:
++    service = _service()
++    appeal = _appeal(
++        "2026-11-10", "2026-11-24", {"proof_of_receipt_date": "2026-11-03"}
++    )
++    first = service.submit(appeal, DENIED_ADJ1, 14800)
++    # APL-3 Yes: original paid 0, corrected paid 14800: net +14800.
++    assert first["net_cents"] == 14800
++    second = service.submit(appeal, DENIED_ADJ1, 14800)
++    # APL-3 Yes: the same appeal submitted twice: still +14800. No: two decisions totalling +29600.
++    assert second == first
++    assert service.total_cents == 14800, (
++        f"total {service.total_cents}, expected 14800 (APL-3)"
++    )
++
++
++def test_apl_fixture_file_runs_end_to_end() -> None:
++    # Real inputs: the fixture appeals with the committed adjudicator outputs; every line yields a valid decision.
++    import subprocess
++
++    done = subprocess.run(
++        [
++            sys.executable,
++            "-m",
++            "claims_appeals.cli",
++            "--adjudicated",
++            "data/expected/adjudicated.jsonl",
++            "--readjudicated",
++            "data/expected/readjudicated.jsonl",
++        ],
++        stdin=(REPO / "data" / "fixtures" / "appeals.jsonl").open(encoding="utf-8"),
++        capture_output=True,
++        text=True,
++        cwd=REPO,
++        check=False,
++        env={"PYTHONPATH": str(REPO / "parts" / "appeals" / "src")},
++    )
++    assert done.returncode == 0, done.stderr[-300:]
++    rows = [json.loads(x) for x in done.stdout.splitlines()]
++    assert len(rows) == 12
+diff --git a/parts/appeals/src/claims_appeals/__init__.py b/parts/appeals/src/claims_appeals/__init__.py
+new file mode 100644
+index 0000000..8a0230c
+--- /dev/null
++++ b/parts/appeals/src/claims_appeals/__init__.py
+@@ -0,0 +1 @@
++"""Appeals service: APL-1 to APL-3 (spec/ONTOLOGY.md, APL section)."""
+diff --git a/parts/appeals/src/claims_appeals/cli.py b/parts/appeals/src/claims_appeals/cli.py
+new file mode 100644
+index 0000000..269b10a
+--- /dev/null
++++ b/parts/appeals/src/claims_appeals/cli.py
+@@ -0,0 +1,49 @@
++"""claims-appeals: appeals on stdin, appeal decisions on stdout (ARCHITECTURE.md section 4)."""
++
++from __future__ import annotations
++
++import argparse
++import json
++import sys
++from pathlib import Path
++from typing import Any
++
++from claims_contract.canonical import dumps
++
++from claims_appeals.decide import AppealService, load_table
++
++
++def _lines_by_claim(path: Path) -> dict[tuple[str, int], dict[str, Any]]:
++    """Index every adjudicated line by (claim ID, line number)."""
++    index: dict[tuple[str, int], dict[str, Any]] = {}
++    for text in path.read_text(encoding="utf-8").splitlines():
++        record = json.loads(text)
++        for line in record["adjudication"]["lines"]:
++            index[(record["claim_id"], line["line"])] = line
++    return index
++
++
++def main(argv: list[str] | None = None) -> int:
++    """Decide every appeal; one decision line per appeal line."""
++    parser = argparse.ArgumentParser(
++        prog="claims-appeals", description="Decide appeals (APL-1 to APL-3)."
++    )
++    parser.add_argument("--adjudicated", type=Path, required=True)
++    parser.add_argument("--readjudicated", type=Path, required=True)
++    parser.add_argument("--plan", type=Path, default=Path("data/plan"))
++    args = parser.parse_args(argv)
++    original = _lines_by_claim(args.adjudicated)
++    corrected = _lines_by_claim(args.readjudicated)
++    service = AppealService(load_table(args.plan / "appealable_laws.csv"))
++    for text in sys.stdin.read().splitlines():
++        if not text.strip():
++            continue
++        appeal = json.loads(text)
++        key = (appeal["claim_id"], appeal["line"])
++        paid = corrected[key]["paid_cents"] if key in corrected else 0
++        sys.stdout.write(dumps(service.submit(appeal, original[key], paid)))
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/parts/appeals/src/claims_appeals/decide.py b/parts/appeals/src/claims_appeals/decide.py
+new file mode 100644
+index 0000000..dbd1a93
+--- /dev/null
++++ b/parts/appeals/src/claims_appeals/decide.py
+@@ -0,0 +1,95 @@
++"""APL-1 to APL-3: decide one appeal of one denied line, and keep the money balanced."""
++
++from __future__ import annotations
++
++import csv
++from dataclasses import dataclass, field
++from datetime import date
++from pathlib import Path
++from typing import Any
++
++WINDOW_DAYS = 180  # APL-1: an appeal filed more than 180 days after the decision date is dismissed
++NOT_ELIGIBLE = "PLAN-302"  # APL-2: paid line or non-appealable law
++
++
++@dataclass(frozen=True)
++class Rule:
++    """One row of appealable_laws.csv."""
++
++    appealable: bool
++    evidence_field: str
++
++
++def load_table(path: Path) -> dict[str, Rule]:
++    """Read data/plan/appealable_laws.csv (line 1 is a notice, line 2 the header)."""
++    with path.open(encoding="utf-8", newline="") as handle:
++        rows = list(csv.reader(handle))[2:]
++    return {row[0]: Rule(row[1] == "yes", row[2]) for row in rows if row}
++
++
++def decision(
++    appeal: dict[str, Any], outcome: str, law: str, reason: str, net: int
++) -> dict[str, Any]:
++    """Build an appeal-decision record (contracts/appeal-decision.schema.json)."""
++    return {
++        "schema_version": "1.0",
++        "appeal_id": appeal["appeal_id"],
++        "claim_id": appeal["claim_id"],
++        "line": appeal["line"],
++        "outcome": outcome,
++        "law": law,
++        "reason": reason,
++        "net_cents": net,
++    }
++
++
++def decide(
++    appeal: dict[str, Any],
++    line: dict[str, Any],
++    table: dict[str, Rule],
++    corrected_paid: int,
++) -> dict[str, Any]:
++    """APL-1 and APL-2: the outcome for one appeal. ``line`` is the adjudicated line; ``corrected_paid`` is
++    the paid amount of the same line in the Java adjudicator's output for the corrected claim.
++    """
++    waited = (
++        date.fromisoformat(appeal["filed_date"])
++        - date.fromisoformat(appeal["decision_date"])
++    ).days
++    if waited >= WINDOW_DAYS:  # APL-1
++        return decision(appeal, "dismissed", "APL-1", "PLAN-301", 0)
++    denial = line.get("denial")
++    if denial is None:  # APL-2: appeals of paid lines are dismissed
++        return decision(appeal, "dismissed", "APL-2", NOT_ELIGIBLE, 0)
++    rule = table.get(denial["law"])
++    if rule is None or not rule.appealable:  # APL-2: non-appealable laws are dismissed
++        return decision(appeal, "dismissed", "APL-2", NOT_ELIGIBLE, 0)
++    if (
++        rule.evidence_field not in appeal["evidence"]
++    ):  # APL-2: no evidence the table names
++        return decision(appeal, "upheld", denial["law"], denial["reason"], 0)
++    return decision(
++        appeal,
++        "overturned",
++        denial["law"],
++        denial["reason"],
++        corrected_paid - line["paid_cents"],
++    )
++
++
++@dataclass
++class AppealService:
++    """APL-3: decisions by appeal ID, and the total money moved."""
++
++    table: dict[str, Rule]
++    decisions: dict[str, dict[str, Any]] = field(default_factory=dict)
++    total_cents: int = 0
++
++    def submit(
++        self, appeal: dict[str, Any], line: dict[str, Any], corrected_paid: int
++    ) -> dict[str, Any]:
++        """APL-3: decide the appeal and add its net change to the total."""
++        result = decide(appeal, line, self.table, corrected_paid)
++        self.decisions[appeal["appeal_id"]] = result
++        self.total_cents += result["net_cents"]
++        return result
+diff --git a/parts/appeals/src/claims_appeals/py.typed b/parts/appeals/src/claims_appeals/py.typed
+new file mode 100644
+index 0000000..e69de29
+diff --git a/parts/appeals/tests/test_decide.py b/parts/appeals/tests/test_decide.py
+new file mode 100644
+index 0000000..506d179
+--- /dev/null
++++ b/parts/appeals/tests/test_decide.py
+@@ -0,0 +1,51 @@
++"""The service's own tests (written with the service)."""
++
++from __future__ import annotations
++
++from pathlib import Path
++from typing import Any
++
++from claims_appeals.decide import AppealService, Rule, decide
++
++TABLE = {"ADJ-1": Rule(True, "proof_of_receipt_date"), "EDT-2": Rule(False, "")}
++DENIED = {
++    "line": 1,
++    "paid_cents": 0,
++    "denial": {"law": "ADJ-1", "reason": "PLAN-129"},
++    "adjustments": [],
++}
++
++
++def appeal(
++    filed: str, evidence: dict[str, Any] | None = None, appeal_id: str = "APL-2027-0001"
++) -> dict[str, Any]:
++    return {
++        "appeal_id": appeal_id,
++        "claim_id": "CLM-2026-000145",
++        "line": 1,
++        "decision_date": "2026-11-10",
++        "filed_date": filed,
++        "evidence": evidence or {"proof_of_receipt_date": "2026-10-15"},
++    }
++
++
++def test_timely_appeal_with_evidence_is_overturned() -> None:
++    assert decide(appeal("2026-11-24"), DENIED, TABLE, 7020)["net_cents"] == 7020
++
++
++def test_late_appeal_is_dismissed() -> None:
++    assert decide(appeal("2027-11-10"), DENIED, TABLE, 7020)["outcome"] == "dismissed"
++
++
++def test_missing_evidence_is_upheld() -> None:
++    assert (
++        decide(appeal("2026-11-24", {"note": "x"}), DENIED, TABLE, 7020)["outcome"]
++        == "upheld"
++    )
++
++
++def test_service_adds_net_change() -> None:
++    service = AppealService(TABLE)
++    service.submit(appeal("2026-11-24"), DENIED, 7020)
++    assert service.total_cents == 7020
++    assert Path(__file__).exists()
