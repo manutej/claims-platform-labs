@@ -184,7 +184,12 @@ cmd_start() {
   fi
   br="me/$id-$(date +%H%M)"
   if git rev-parse -q --verify "refs/heads/$br" >/dev/null; then br="$br$(date +%S)"; fi
-  git checkout -q -b "$br" || return 1
+  # Labs are independent: branch from main (or master), not from another lab's planted state.
+  from=HEAD
+  for ref in main master; do
+    git rev-parse -q --verify "refs/heads/$ref" >/dev/null && { from=$ref; break; }
+  done
+  git checkout -q -b "$br" "$from" || return 1
   patch=; prefix=$(git rev-parse --show-prefix)
   plant=$(lj "$id" plant)
   [ -n "$plant" ] && [ -f "labs/$id/$plant" ] && patch="labs/$id/$plant"
