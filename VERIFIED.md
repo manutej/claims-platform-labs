@@ -37,7 +37,7 @@ PASS for 0.1, 0.2, 0.3, 0.5; 0.4 (class-machine timing) NOT RUN.
 `./lab test`: Python 4/4, Java 3/3. `test_lab.sh` 16/16. `bun test tools/` 16/16. Real offline run exit 0, and
 `./lab test` under `unshare -rn` exit 0. Planted faults: 1,000-line file in parts/intake -> budget exit 1
 ("1001 lines, cap 450"); broken Java and Python smoke tests -> `./lab test` exit 1. Test files unchanged since red.
-Note: budget lists parts/appeals (cap 400), which does not exist yet; the learner builds it in G1.
+Note: budget lists parts/appeals (cap 400), which does not exist yet; the learner builds it in G1. (superseded: `./lab start G1` adds it)
 
 ## Wave 1 independent verifier (2026-12-09, clean clone at 3fa4324)
 

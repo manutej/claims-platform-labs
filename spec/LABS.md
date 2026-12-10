@@ -118,6 +118,8 @@ runs on `main` (all pass) and what the mutation matrix inverts (each start tag f
   code" and "cite the law ID". The learner sees the agent follow path-specific instructions, then reviews a larger diff.
 - **Solution tag** `lab/F1-solution` is `main`. B2 and B3 are then defects in this very feature, which is why F1 comes before them.
 
+Superseded 2026-12-10 by DECISIONS.md C-1: G1 is a local review lab, 45 min, agent file shipped complete.
+
 ### G1 Greenfield: the appeals service
 
 - **Spec the learner is given**: `docs/appeals/APPEALS-SPEC.md` (laws APL-1 to APL-3 with their examples, the CLI line

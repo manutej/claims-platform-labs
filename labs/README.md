@@ -14,7 +14,7 @@ Start one with `./lab start <ID>`. You are done when `./lab check <ID>` prints `
 | B3 | Two runs of one file disagree | 30 | core |
 | B7 | Claim content in the intake log | 25 | core |
 | B8 | Paid on never-bypass pairs | 35 | core |
-| G1 | Build the appeals service from its spec | 75 | core |
+| G1 | Review an agent-built appeals service against its laws | 45 | pool |
 | X2 | Set your team's standards | 40 | core |
 | X1 | One lint, type and ownership policy | 40 | full set |
 | B4 | Header code accepted | 20 | pool |

@@ -25,7 +25,7 @@ This adds the first agent build in `parts/appeals/` and its acceptance tests. Op
    ```
    The own tests pass; the check fails. Both failures name a law. Do not fix anything yet.
 
-## 2. Ask: review with the custom agent (Copilot request 1, Ask mode)
+## 2. Review with the custom agent (Copilot request 1, `law-keeper` chosen in the agent picker)
 
 4. In Copilot Chat, open the agent picker and choose `law-keeper` (defined in `.github/agents/law-keeper.agent.md`). Attach `parts/appeals/src/claims_appeals/decide.py` and paste:
 
@@ -38,6 +38,8 @@ This adds the first agent build in `parts/appeals/` and its acceptance tests. Op
 6. No `law-keeper` in the picker, no quota, or a different answer? Use `labs/G1/law-keeper-run.md` as the review. Nothing else in this lab needs Copilot to answer correctly.
 
 ## 3. Change (Copilot request 2, Agent mode, or by hand)
+
+Switch the picker from `law-keeper` back to **Agent**.
 
 7. For each `breaks` row, write down the law ID, the example it violates, and the line.
 8. Paste:
