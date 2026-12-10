@@ -72,4 +72,4 @@ A second submit that "returns the same decision" but still adds to `total_cents`
 
 ## Early finisher
 
-Add one test in `parts/appeals/tests/test_decide.py` for day 180 and one for a repeated appeal ID. Then ask `law-keeper` whether APL-2 is proven for a non-appealable law (the law text and its No example disagree; note which you chose).
+Add one test in `parts/appeals/tests/test_decide.py` for day 180 and one for a repeated appeal ID. Then ask `law-keeper` whether APL-2 is proven for a paid line, and name the test.

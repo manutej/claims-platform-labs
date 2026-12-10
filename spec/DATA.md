@@ -356,7 +356,7 @@ Test changes: none (the docstring of `test_new_files_add_under_point_two_megabyt
    `test_provenance.py` rises from 13,000,000 to 13,500,000. Copilot never opens the large code tables whole
    (`AGENTS.md`: search them with grep), so this does not change the learner's load.
 3. **APL-2 law against its example** (dismissed vs upheld for an EDT-2 note) is left for the appeals wave (W5); the
-   fixtures supply inputs only and do not assert either reading.
+   fixtures supply inputs only and do not assert either reading. Ruled 2026-12-10: dismissed, `PLAN-302`.
 4. **INT-1's No example passes the real check.** ONTOLOGY.md INT-1 uses a value that is wrong under the fictional
    profile because it is real-valid. `spec/` does not ship, so G-3 passes today, but the wave 6 cell that writes
    `docs/laws/intake.md` must not copy it: use a value that fails both checks, and G-3 will catch a slip.

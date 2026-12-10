@@ -1,9 +1,9 @@
 diff --git a/acceptance/test_appeals.py b/acceptance/test_appeals.py
 new file mode 100644
-index 0000000..4461dae
+index 0000000..10149d2
 --- /dev/null
 +++ b/acceptance/test_appeals.py
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,147 @@
 +"""Acceptance tests for the appeals service: APL-1 to APL-3 (spec/ONTOLOGY.md, APL section).
 +
 +Black box over the service's public functions. Expected values come from the law Yes/No examples and from
@@ -91,11 +91,24 @@ index 0000000..4461dae
 +        )["outcome"]
 +        == "upheld"
 +    )
-+    # APL-2: a non-appealable law (EDT-2) is never overturned.
++    # APL-2: a non-appealable law (EDT-2) is dismissed with APL-2, PLAN-302.
 +    result = _service().submit(
 +        _appeal("2026-11-10", "2026-11-24", note), DENIED_EDT2, 14800
 +    )
-+    assert result["outcome"] != "overturned"
++    assert (result["outcome"], result["law"], result["reason"]) == (
++        "dismissed",
++        "APL-2",
++        "PLAN-302",
++    )
++    # APL-2: an appeal of a paid line is dismissed with APL-2, PLAN-302, net 0.
++    paid = {"line": 1, "paid_cents": 1080, "adjustments": []}
++    result = _service().submit(_appeal("2026-11-10", "2026-11-24", note), paid, 1080)
++    assert (result["outcome"], result["law"], result["reason"]) == (
++        "dismissed",
++        "APL-2",
++        "PLAN-302",
++    )
++    assert result["net_cents"] == 0
 +
 +
 +def test_apl3_overturn_is_idempotent_and_balanced() -> None:
@@ -202,10 +215,10 @@ index 0000000..269b10a
 +    raise SystemExit(main())
 diff --git a/parts/appeals/src/claims_appeals/decide.py b/parts/appeals/src/claims_appeals/decide.py
 new file mode 100644
-index 0000000..5a0a36d
+index 0000000..dbd1a93
 --- /dev/null
 +++ b/parts/appeals/src/claims_appeals/decide.py
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,95 @@
 +"""APL-1 to APL-3: decide one appeal of one denied line, and keep the money balanced."""
 +
 +from __future__ import annotations
@@ -217,6 +230,7 @@ index 0000000..5a0a36d
 +from typing import Any
 +
 +WINDOW_DAYS = 180  # APL-1: an appeal filed more than 180 days after the decision date is dismissed
++NOT_ELIGIBLE = "PLAN-302"  # APL-2: paid line or non-appealable law
 +
 +
 +@dataclass(frozen=True)
@@ -267,12 +281,10 @@ index 0000000..5a0a36d
 +        return decision(appeal, "dismissed", "APL-1", "PLAN-301", 0)
 +    denial = line.get("denial")
 +    if denial is None:  # APL-2: appeals of paid lines are dismissed
-+        return decision(
-+            appeal, "dismissed", "APL-2", line["adjustments"][0]["reason"], 0
-+        )
++        return decision(appeal, "dismissed", "APL-2", NOT_ELIGIBLE, 0)
 +    rule = table.get(denial["law"])
 +    if rule is None or not rule.appealable:  # APL-2: non-appealable laws are dismissed
-+        return decision(appeal, "dismissed", "APL-2", denial["reason"], 0)
++        return decision(appeal, "dismissed", "APL-2", NOT_ELIGIBLE, 0)
 +    if (
 +        rule.evidence_field not in appeal["evidence"]
 +    ):  # APL-2: no evidence the table names
